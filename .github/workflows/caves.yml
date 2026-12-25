@@ -1,0 +1,25 @@
+name: caves
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scan_caves.py'
+      - '.github/workflows/caves.yml'
+  workflow_dispatch:
+concurrency:
+  group: caves
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mtools
+      - name: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u scan_caves.py
