@@ -1,5 +1,11 @@
 name: build277
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'build277.py'
+      - '.github/workflows/build277.yml'
+      - 'TRIGGER'
   workflow_dispatch:
 permissions:
   contents: write
