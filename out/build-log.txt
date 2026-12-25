@@ -11,7 +11,7 @@ PATCH 0x4adfbd8 assert brk #0xbffc -> nop (fall through to range check) (d437ff8
 PATCH 0x4adfc28 assert brk #0xbffc -> nop (fall through to continuation) (d437ff80->d503201f) match=True
 k277 md5=6e53a18f21aea76ea2e6c0331e61c262
 mcopy rc=0 
-fat_new 268435456 md5=b2130401bacdfdc44a3c0c7f629c8221
+fat_new 268435456 md5=6606792ce362e255c311f483c5e17379
   recompressed chunk 0: 1048576 -> 63554 (orig 391355)
   recompressed chunk 1: 1048576 -> 366732 (orig 38547)
   recompressed chunk 2: 1048576 -> 57279 (orig 397333)
@@ -152,5 +152,5 @@ fat_new 268435456 md5=b2130401bacdfdc44a3c0c7f629c8221
   recompressed chunk 254: 1048576 -> 104095 (orig 531)
   recompressed chunk 255: 1048576 -> 107185 (orig 531)
 changed chunks=139 new blob=75200912 orig=40633224
-VERIFY decoded len=268435456 md5=b2130401bacdfdc44a3c0c7f629c8221 expect=b2130401bacdfdc44a3c0c7f629c8221 ok=True
-boot-277.img len=76963840 expected_len=76963840 md5=a6219e13cc5ae962a2288df207ea1ac8
+VERIFY decoded len=268435456 md5=6606792ce362e255c311f483c5e17379 expect=6606792ce362e255c311f483c5e17379 ok=True
+boot-277.img len=76963840 expected_len=76963840 md5=d3c2e00dd87ec288c0063b6ce7ca576d
