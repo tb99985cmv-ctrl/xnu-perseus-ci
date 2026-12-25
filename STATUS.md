@@ -5,3 +5,4 @@
 17:24:40 tlbi9_sigs.json parallel dl ok size=2107 in 0.7s (0.00 MB/s)
 17:24:43 boot-stage276.img remote size=42397696
 17:29:28 boot-stage276.img parallel dl FAILED parts=[True, False, False, False]
+17:29:32 kqud_template.macho remote size=142557184
