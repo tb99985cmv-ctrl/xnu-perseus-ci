@@ -2,3 +2,4 @@
 17:24:31 TianoCompress remote size=220160
 17:24:33 TianoCompress parallel dl ok size=220160 in 0.9s (0.24 MB/s)
 17:24:38 tlbi9_sigs.json remote size=2107
+17:24:40 tlbi9_sigs.json parallel dl ok size=2107 in 0.7s (0.00 MB/s)
