@@ -2,11 +2,9 @@ name: recon277
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'recon.txt'
-      - 'disasm.txt'
-      - 'out/**'
-      - 'STATUS.md'
+    paths:
+      - 'recon.py'
+      - '.github/workflows/recon.yml'
   workflow_dispatch:
 concurrency:
   group: recon277
