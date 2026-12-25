@@ -1,0 +1,25 @@
+name: build282
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'build282.py'
+      - '.github/workflows/build282.yml'
+  workflow_dispatch:
+concurrency:
+  group: build282
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update && sudo apt-get install -y mtools
+      - name: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u build282.py
