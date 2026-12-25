@@ -2,6 +2,11 @@ name: recon277
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'recon.txt'
+      - 'disasm.txt'
+      - 'out/**'
+      - 'STATUS.md'
   workflow_dispatch:
 concurrency:
   group: recon277
@@ -11,21 +16,15 @@ permissions:
 jobs:
   recon:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: config git
-        run: |
-          git config user.name "ci"
-          git config user.email "ci@local"
-          git config pull.rebase true
       - name: deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y mtools
-          pip install capstone
+          sudo apt-get install -y mtools python3-pip
+          pip install --break-system-packages capstone || pip install capstone
       - name: run recon
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
         run: python3 -u recon.py
