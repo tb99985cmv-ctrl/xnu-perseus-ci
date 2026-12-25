@@ -1,0 +1,29 @@
+[dl] boot276.img size=42397696
+[dl] boot276.img ok 42397696
+[dl] TianoCompress size=220160
+[dl] TianoCompress ok 220160
+ready boot=True tiano=True
+boot276 md5=4505d1be1c6e2ca9a4b8acd6702f98a8 len=42397696
+ks=0x1acb83 pg=0x100 rs=0x26c0388 ro=0x1acd00 nat=0x1ae000
+FAT 268435456 chunk 1048576 count 256
+FAT decoded 268435456
+extract rc=0  size=142557184
+k276 md5=e42e9418ce01c5c4a83ecef564a44ba1
+PATCH 0x4adfbd8 vm_page_init assert brk #0xbffc -> nop (fall through to range check) (d437ff80->d503201f)
+PATCH 0x4adfc28 vm_page_init assert brk #0xbffc -> nop (fall through to continuation) (d437ff80->d503201f)
+k277 md5=6e53a18f21aea76ea2e6c0331e61c262
+mcopy in rc=0 
+roundtrip md5=6e53a18f21aea76ea2e6c0331e61c262
+new FAT blob 75200912 (orig 40633224)
+boot-277.img len=76957440 md5=5d5fdf55481eda69398d90194acb9de8
+part0 size=7340032
+part1 size=7340032
+part2 size=7340032
+part3 size=7340032
+part4 size=7340032
+part5 size=7340032
+part6 size=7340032
+part7 size=7340032
+part8 size=7340032
+part9 size=7340032
+part10 size=3557120
