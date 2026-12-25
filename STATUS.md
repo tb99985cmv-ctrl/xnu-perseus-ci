@@ -6,3 +6,4 @@
 17:24:43 boot-stage276.img remote size=42397696
 17:29:28 boot-stage276.img parallel dl FAILED parts=[True, False, False, False]
 17:29:32 kqud_template.macho remote size=142557184
+17:29:38 kqud_template.macho parallel dl ok size=142557184 in 3.7s (36.68 MB/s)
