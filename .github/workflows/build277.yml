@@ -1,0 +1,20 @@
+name: build277
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build277
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mtools
+      - name: build
+        run: python3 -u build277.py
