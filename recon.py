@@ -1,4 +1,4 @@
-import hashlib, os, struct, subprocess, json, traceback, time
+import hashlib, os, struct, subprocess, traceback, time, json
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
@@ -10,187 +10,166 @@ URLS = {
     'tlbi9_sigs.json': 'https://aka.doubaocdn.com/s/fuAz4roJc1',
 }
 
-status_lines = []
-def sstatus(msg):
-    line = time.strftime('%H:%M:%S') + ' ' + msg
-    status_lines.append(line)
-    print('[STATUS]', line, flush=True)
-    try:
-        Path('STATUS.md').write_text('\n'.join(status_lines) + '\n')
-        subprocess.run(['bash', '-c', 'git add STATUS.md && git commit -m "status update" --quiet && (git pull --rebase --quiet || true) && git push --quiet'], check=False, timeout=30)
-    except Exception as e:
-        print('status push err', e, flush=True)
-
 out = []
 def log(s=''):
     s = str(s)
     out.append(s)
     print(s, flush=True)
 
-def run(cmd, **kw):
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=kw.pop('timeout', 120), **kw)
+def run(cmd, tmo=120):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo)
     return p.returncode, p.stdout, p.stderr
 
-def get_remote_size(url):
-    rc, so, se = run(['curl', '-sSL', '--max-time', '30', '-r', '0-0', '-o', 'probe.bin', '-w', '%{http_code} %{size_download}', url], timeout=40)
-    # also get headers via dump-header
-    run(['bash', '-c', f'curl -sSL --max-time 30 -r 0-0 -D hdr.txt -o /dev/null "{url}"'], timeout=40)
-    htxt = Path('hdr.txt').read_text(errors='replace') if os.path.exists('hdr.txt') else ''
-    for line in htxt.splitlines():
-        if line.lower().startswith('content-range:'):
-            part = line.split('/')[-1].strip()
-            if part.isdigit():
-                return int(part)
+def remote_size(url):
+    run(['bash', '-c', 'curl -sSL --max-time 30 -r 0-0 -D hdr.txt -o /dev/null "' + url + '"'], 60)
+    if os.path.exists('hdr.txt'):
+        for line in Path('hdr.txt').read_text(errors='replace').splitlines():
+            if line.lower().startswith('content-range:'):
+                part = line.split('/')[-1].strip()
+                if part.isdigit():
+                    return int(part)
     return None
 
-def download_parallel(name, url, workers=8):
-    size = get_remote_size(url)
-    sstatus(f'{name} remote size={size}')
+def download(name, url, workers=10):
+    size = remote_size(url)
+    log(f'[dl] {name} remote_size={size}')
     if not size:
-        rc, so, se = run(['curl', '-fL', '--max-time', '120', '--speed-limit', '10240', '--speed-time', '20', '-o', name, url], timeout=140)
-        sstatus(f'{name} single dl rc={rc} size={os.path.getsize(name) if os.path.exists(name) else -1}')
+        rc, so, se = run(['curl', '-fL', '--max-time', '300', '-o', name, url], 320)
+        log(f'[dl] {name} single rc={rc} size={os.path.getsize(name) if os.path.exists(name) else -1} err={se[-200:]}')
         return os.path.exists(name)
-    chunk = (size + workers - 1) // workers
-    tasks = []
-    for i in range(workers):
-        a = i * chunk
-        b = min(size - 1, (i + 1) * chunk - 1)
-        if a > b:
-            continue
-        tasks.append((i, a, b, f'{name}.part{i}'))
+    ch = (size + workers - 1)//workers
+    tasks = [(i, i*ch, min(size-1, (i+1)*ch-1), f'{name}.p{i}') for i in range(workers) if i*ch <= size-1]
     t0 = time.time()
     def fetch(t):
         i, a, b, p = t
-        for attempt in range(3):
-            rc, so, se = run(['curl', '-sSL', '--max-time', '240', '--speed-limit', '10240', '--speed-time', '20', '-r', f'{a}-{b}', '-o', p, url], timeout=260)
-            if rc == 0 and os.path.exists(p) and os.path.getsize(p) == (b - a + 1):
+        for _ in range(6):
+            rc, so, se = run(['curl', '-sSL', '--max-time', '300', '-r', f'{a}-{b}', '-o', p, url], 320)
+            if rc == 0 and os.path.exists(p) and os.path.getsize(p) == b-a+1:
                 return True
+            time.sleep(3)
         return False
     with ThreadPoolExecutor(max_workers=workers) as ex:
         res = list(ex.map(fetch, tasks))
-    ok = all(res) and all(os.path.exists(t[3]) for t in tasks)
-    if ok:
-        with open(name, 'wb') as outf:
+    if all(res):
+        with open(name, 'wb') as f:
             for t in tasks:
-                outf.write(Path(t[3]).read_bytes())
+                f.write(Path(t[3]).read_bytes())
         for t in tasks:
             os.remove(t[3])
-        dt = time.time() - t0
+        dt = time.time()-t0
         sz = os.path.getsize(name)
-        sstatus(f'{name} parallel dl ok size={sz} in {dt:.1f}s ({sz/dt/1048576:.2f} MB/s)')
+        log(f'[dl] {name} ok size={sz} in {dt:.1f}s = {sz/dt/1048576:.2f} MB/s')
         return sz == size
-    sstatus(f'{name} parallel dl FAILED parts={res}')
+    log(f'[dl] {name} FAILED parts={res}')
     return False
 
 def md5(p):
     return hashlib.md5(Path(p).read_bytes()).hexdigest()
 
 def parse_macho(buf):
+    magic = struct.unpack_from('<I', buf, 0)[0]
     ncmds = struct.unpack_from('<I', buf, 16)[0]
+    sizeofcmds = struct.unpack_from('<I', buf, 20)[0]
+    log(f'header magic={magic:#x} ncmds={ncmds} sizeofcmds={sizeofcmds:#x} filesize={len(buf)}')
+    end_lc = min(32 + sizeofcmds, len(buf))
     off = 32
-    segs, secs, symtab = [], [], None
-    for _ in range(ncmds):
+    segs, secs, symtab, lcs, i = [], [], None, [], 0
+    while i < ncmds and off + 8 <= end_lc:
         cmd, csz = struct.unpack_from('<II', buf, off)
-        if cmd == 0x19:
+        if csz < 8:
+            log(f'BAD cmdsize {csz} at {off}')
+            break
+        lcs.append(hex(cmd))
+        if cmd == 0x19 and off + 72 <= len(buf):
             name = buf[off+8:off+24].rstrip(b'\0').decode(errors='replace')
             vmaddr, vmsize, fo, fs = struct.unpack_from('<4Q', buf, off+24)
             maxprot, initprot, nsects, flags = struct.unpack_from('<4I', buf, off+40)
-            segs.append(dict(name=name, va=vmaddr, vsz=vmsize, fo=fo, fs=fs, maxprot=maxprot, prot=initprot))
-            for i in range(nsects):
-                so = off + 72 + i*80
+            segs.append(dict(name=name, va=vmaddr, vsz=vmsize, fo=fo, fs=fs, maxprot=maxprot, prot=initprot, nsects=nsects, csz=csz))
+            maxs = (csz - 72)//80
+            if nsects > maxs:
+                log(f'WARN {name} nsects={nsects} > capacity {maxs}, clamping')
+            for k in range(min(nsects, maxs)):
+                so = off + 72 + k*80
+                if so + 80 > len(buf):
+                    break
                 sn = buf[so:so+16].rstrip(b'\0').decode(errors='replace')
                 sa, ss = struct.unpack_from('<QQ', buf, so+32)
                 pos = struct.unpack_from('<I', buf, so+48)[0]
                 secs.append(dict(name=sn, seg=name, addr=sa, size=ss, off=pos))
-        elif cmd == 0x2:
+        elif cmd == 0x2 and off + 24 <= len(buf):
             symtab = struct.unpack_from('<4I', buf, off+8)
         off += csz
+        i += 1
+    log(f'load commands parsed={i} cmds={sorted(set(lcs))}')
     syms = {}
     if symtab:
         symoff, nsyms, stroff, strsize = symtab
-        for i in range(nsyms):
-            strx, typ, sect, desc, val = struct.unpack_from('<IBBHQ', buf, symoff + i*16)
-            if strx < strsize and (typ & 0x0e) == 0x0e and val:
-                end = buf.find(b'\0', stroff + strx)
-                nm = buf[stroff+strx:end].decode(errors='replace')
-                syms[nm] = val
+        log(f'LC_SYMTAB symoff={symoff} nsyms={nsyms} stroff={stroff} strsize={strsize}')
+        if symoff + nsyms*16 <= len(buf) and stroff + strsize <= len(buf):
+            for k in range(nsyms):
+                strx, typ, sect, desc, val = struct.unpack_from('<IBBHQ', buf, symoff + k*16)
+                if strx < strsize and (typ & 0x0e) == 0x0e and val:
+                    e = buf.find(b'\0', stroff + strx)
+                    nm = buf[stroff+strx:e].decode(errors='replace')
+                    syms[nm] = val
+            log(f'symbols extracted={len(syms)}')
     syms_sorted = sorted(syms.items(), key=lambda kv: kv[1])
     return segs, secs, syms, syms_sorted
 
 def main():
-    sstatus('recon started')
-    os.chmod('.', 0o755)
-    # download small files first and boot img
-    ok_t = download_parallel('TianoCompress', URLS['TianoCompress'], workers=2)
-    ok_s = download_parallel('tlbi9_sigs.json', URLS['tlbi9_sigs.json'], workers=1)
-    ok_b = download_parallel('boot-stage276.img', URLS['boot-stage276.img'], workers=4)
-    ok_k = download_parallel('kqud_template.macho', URLS['kqud_template.macho'], workers=10)
-    os.chmod('TianoCompress', 0o755)
-    rc, so, se = run(['ldd', './TianoCompress'])
-    log('TianoCompress ldd: ' + so + se)
+    t_ok = download('TianoCompress', URLS['TianoCompress'], 2)
+    s_ok = download('tlbi9_sigs.json', URLS['tlbi9_sigs.json'], 1)
+    b_ok = download('boot-stage276.img', URLS['boot-stage276.img'], 10)
+    k_ok = download('kqud_template.macho', URLS['kqud_template.macho'], 10)
+    if t_ok:
+        os.chmod('TianoCompress', 0o755)
 
-    # Decode FAT from boot276 FIRST so we always have a kernel even if template failed
-    log('=== FAT / UNXNFAT1 ===')
-    have_kernel = False
-    if ok_b:
+    if b_ok:
         log('boot276 md5 = ' + md5('boot-stage276.img') + ' (expect 4505d1be1c6e2ca9a4b8acd6702f98a8)')
         img = Path('boot-stage276.img').read_bytes()
-        log('boot276 len = ' + str(len(img)))
         hdr = struct.unpack_from('<10I', img, 8)
-        log('v0 header ks,kaddr,rs,raddr,ss,saddr,tags,pg,hver,osv = ' + ' '.join(hex(x) for x in hdr))
+        log('v0 hdr ks,kaddr,rs,raddr,ss,saddr,tags,pg,hver,osv = ' + ' '.join(hex(x) for x in hdr))
         ks, pg, rs = hdr[0], hdr[7], hdr[2]
         ro = pg + ((ks + pg - 1)//pg)*pg
-        pos = img.find(b'UNXNFAT1', max(0, ro - pg*4), ro + pg*64)
+        pos = img.find(b'UNXNFAT1', max(0, ro - pg*4), min(len(img), ro + pg*64))
         if pos < 0:
             pos = img.find(b'UNXNFAT1')
-        log(f'ramdisk ro={ro:#x} UNXNFAT1 found at {pos:#x} rs_hdr={rs:#x}')
-        if pos >= 0 and ok_t:
+        log(f'ramdisk ro={ro:#x} UNXNFAT1 at {pos:#x} rs_hdr={rs:#x}')
+        if pos >= 0 and t_ok:
             magic, fsize, chsize, count = struct.unpack('<8sQII', img[pos:pos+24])
-            log(f'UNXNFAT1 header size={fsize} chunk={chsize} count={count}')
+            log(f'UNXNFAT1 size={fsize} chunk={chsize} count={count}')
             entries = [struct.unpack('<II', img[pos+24+i*8:pos+32+i*8]) for i in range(count)]
             fat = bytearray()
-            ok = True
             for idx, (co, cl) in enumerate(entries):
                 Path('tc_in.bin').write_bytes(img[pos+co:pos+co+cl])
                 if os.path.exists('tc_out.bin'):
                     os.remove('tc_out.bin')
-                p = subprocess.run(['./TianoCompress', '-d', '--uefi', '-q', '-o', 'tc_out.bin', 'tc_in.bin'], capture_output=True, text=True, timeout=30)
-                if p.returncode != 0 or not os.path.exists('tc_out.bin'):
-                    log(f'decompress chunk {idx} FAILED rc={p.returncode} err={p.stderr[-200:]}')
-                    ok = False
+                rc, so, se = run(['./TianoCompress', '-d', '--uefi', '-q', '-o', 'tc_out.bin', 'tc_in.bin'], 60)
+                if rc != 0 or not os.path.exists('tc_out.bin'):
+                    log(f'chunk {idx} decompress FAILED rc={rc} {se[-200:]}')
+                    fat = None
                     break
                 fat.extend(Path('tc_out.bin').read_bytes())
-            log(f'FAT decode ok={ok} len={len(fat)} expected={fsize}')
-            sstatus(f'FAT decode done ok={ok}')
-            if ok:
+                log(f'chunk {idx} ok len={len(Path("tc_out.bin").read_bytes())} expected={min(chsize, fsize - idx*chsize)}')
+            if fat is not None:
                 Path('fat.img').write_bytes(bytes(fat[:fsize]))
-                rc, so, se = run(['mdir', '-i', 'fat.img', '-/ ::'], timeout=60)
-                log('mdir rc=' + str(rc) + '\n' + so[:12000] + se[:500])
-                rc, so, se = run(['mtype', '-i', 'fat.img', '::/EFI/UniXNU/unixnu.toml'], timeout=30)
-                log('unixnu.toml rc=' + str(rc) + '\n' + so + se)
-                rc, so, se = run(['mcopy', '-o', '-i', 'fat.img', '::/EFI/UniXNU/Payloads/kernel.macho', 'extracted276.macho'], timeout=60)
+                log(f'fat.img written len={len(fat[:fsize])}')
+                rc, so, se = run(['mcopy', '-o', '-i', 'fat.img', '::/EFI/UniXNU/Payloads/kernel.macho', 'extracted276.macho'], 120)
+                log(f'extract kernel rc={rc} {se[-300:]}')
                 if os.path.exists('extracted276.macho'):
-                    log(f'extracted kernel size={os.path.getsize("extracted276.macho")} md5={md5("extracted276.macho")} sha256={hashlib.sha256(Path("extracted276.macho").read_bytes()).hexdigest()}')
-                    have_kernel = True
+                    log(f'kernel276 size={os.path.getsize("extracted276.macho")} sha256={hashlib.sha256(Path("extracted276.macho").read_bytes()).hexdigest()}')
+                rc, so, se = run(['mtype', '-i', 'fat.img', '::/EFI/UniXNU/unixnu.toml'], 60)
+                log('toml:\n' + so + se)
 
-    # Decide template to disassemble
-    tpl_path = 'kqud_template.macho' if ok_k else None
-    if ok_k:
-        log('template md5 = ' + md5('kqud_template.macho') + ' (expect 00628dfb4c2170a9cba2857b43e8bd94) size=' + str(os.path.getsize('kqud_template.macho')))
-    if tpl_path is None and have_kernel:
-        tpl_path = 'extracted276.macho'
-        log('FALLBACK: using extracted276.macho for Mach-O analysis')
-
-    if tpl_path:
-        buf = Path(tpl_path).read_bytes()
+    path = 'kqud_template.macho' if k_ok else ('extracted276.macho' if os.path.exists('extracted276.macho') else None)
+    if path:
+        log(f'ANALYZING {path} size={os.path.getsize(path)}')
+        buf = Path(path).read_bytes()
         segs, secs, syms, syms_sorted = parse_macho(buf)
-        log('=== SEGMENTS (' + tpl_path + ') ===')
         for s in segs:
-            log(f"{s['name']}: va={s['va']:#x} vsz={s['vsz']:#x} fo={s['fo']:#x} fs={s['fs']:#x} prot={s['prot']} va-fo={s['va']-s['fo']:#x}")
-        textsec = next((s for s in secs if s['seg'] == '__TEXT_EXEC' and s['name'] == '__text'), None) or next((s for s in secs if s['name'] == '__text'), None)
-        log('main __text section: ' + repr(textsec))
-        fip = [s for s in secs if s['name'] == '__fips_hmacs']
-        log('__fips_hmacs: ' + repr(fip))
+            log(f"SEG {s['name']}: va={s['va']:#x} vsz={s['vsz']:#x} fo={s['fo']:#x} fs={s['fs']:#x} va-fo={s['va']-s['fo']:#x} prot={s['prot']}")
+        for s in secs:
+            log(f"  SEC {s['seg']}.{s['name']} addr={s['addr']:#x} size={s['size']:#x} off={s['off']}")
 
         def va_to_off(va):
             for s in segs:
@@ -200,134 +179,96 @@ def main():
                         return s['fo'] + rel
             return None
 
-        log('=== SYMBOLS ===')
-        want_subs = ['vm_page_init', 'pmap_startup', 'initialize_ram_ranges', 'pmap_next_page', 'arm_vm_init', 'arm_init', '_panic', 'ml_io_map', 'phystokv', 'lck_mtx_lock', 'lck_mtx_assert', 'boot_args', 'start_kernel', 'kernel_bootstrap', 'vm_init', 'pmap_map_bd', 'pmap_bootstrap', 'pmap_init']
-        for nm, va in syms_sorted:
-            short = nm.lower()
-            if any(w in short for w in want_subs) and len(nm) < 48:
-                log(f'{nm} va={va:#x} off={va-BASE:#x} fo={va_to_off(va)}')
+        for nm in ['_vm_page_init', '_pmap_startup', '_arm_vm_init', '_arm_init', '_panic', 'panic', '_pmap_next_page', '_pmap_map_bd', '_lck_mtx_assert']:
+            if nm in syms:
+                log(f'SYM {nm} va={syms[nm]:#x} off={syms[nm]-BASE:#x} fo={va_to_off(syms[nm])}')
 
         from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
-        md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+        md = Cs(CS_ARCH_ARM64, CS_MODE_ARM); md.detail = False
         dis = []
-        def dlog(s=''):
+        def dlog(s):
             dis.append(str(s))
-
-        def dis_range(va_start, size, title):
-            fo = va_to_off(va_start)
-            dlog(f'=== {title} va={va_start:#x} off={va_start-BASE:#x} fo={fo} size={size:#x} ===')
+        def dis_range(va0, size, title):
+            fo = va_to_off(va0)
+            dlog(f'=== {title} va={va0:#x} off={va0-BASE:#x} fo={fo} size={size:#x} ===')
             if fo is None:
-                dlog('VA unmapped')
-                return
+                dlog('  <unmapped>'); return
             code = buf[fo:fo+size]
-            for ins in md.disasm(code, va_start):
-                w = struct.unpack('<I', code[ins.address-va_start:ins.address-va_start+4])[0]
-                dlog(f'{ins.address:#x} (+{ins.address-BASE:#x} fo+{fo+(ins.address-va_start):#x}): {w:08x}  {ins.mnemonic} {ins.op_str}')
-
-        def dis_sym(nm, maxsz=0x6000):
+            for ins in md.disasm(code, va0):
+                k = ins.address - va0
+                w = struct.unpack('<I', code[k:k+4])[0]
+                dlog(f'  {ins.address:#x} (+{ins.address-BASE:#x}) {w:08x}  {ins.mnemonic} {ins.op_str}')
+        def dis_sym(nm, maxsz=0x4000):
             if nm not in syms:
-                dlog(f'MISSING SYMBOL {nm}')
-                return
+                dlog(f'=== MISSING {nm} ==='); return
             va = syms[nm]
-            idx = next((i for i, kv in enumerate(syms_sorted) if kv[0] == nm), None)
-            end = syms_sorted[idx+1][1] if idx is not None and idx+1 < len(syms_sorted) else va + maxsz
-            size = min(end - va, maxsz)
+            nxt = [v for k2, v in syms_sorted if v > va]
+            size = min((min(nxt) - va) if nxt else maxsz, maxsz)
             if size <= 0:
                 size = maxsz
-            dis_range(va, size, f'{nm}')
-
-        for nm in ['_vm_page_init', '_pmap_startup', '_arm_vm_init', '_arm_init']:
-            dis_sym(nm, 0x8000)
-        dis_range(BASE + 0x4adef00, 0xd00, 'raw region 0x4adef00..0x4adfc00')
-
-        log('=== BRK ANALYSIS ===')
-        te = next(s for s in segs if s['name'] == '__TEXT_EXEC')
-        code_base_va, code_base_fo, code_sz = te['va'], te['fo'], te['fs']
-        words = struct.unpack_from('<%dI' % (code_sz // 4), buf, code_base_fo)
-
-        def branch_target(i, w):
-            va = code_base_va + i*4
-            if (w & 0x7c000000) == 0x14000000:
-                im = w & 0x3ffffff
-                if im & 0x2000000:
-                    im -= 0x4000000
-                return va + (im << 2)
-            if (w & 0xff000010) == 0x54000000 or (w & 0x7e000000) in (0x34000000, 0x36000000):
-                if (w & 0x7e000000) == 0x36000000:
-                    imm = (w >> 5) & 0x3fff
-                    if imm & 0x2000:
-                        imm -= 0x4000
-                else:
-                    imm = (w >> 5) & 0x7ffff
-                    if imm & 0x40000:
-                        imm -= 0x80000
-                return va + (imm << 2)
-            return None
-
-        focus_fos = set()
-        for nm in ('_vm_page_init', '_pmap_startup'):
-            if nm in syms:
-                f0 = va_to_off(syms[nm])
-                if f0:
-                    focus_fos.update(range(max(0, f0-0x400), min(len(buf), f0+0x10000), 4))
-        focus_fos.update(range(0x4ad0000, 0x4b20000, 4))
-
-        # Precompute disasm mnemonic for conditional branches lazily
-        brk_list = []
-        sstatus('starting brk scan over ' + str(len(focus_fos)) + ' words')
-        for fo in sorted(focus_fos):
-            rel = fo - code_base_fo
-            if 0 <= rel < code_sz - 4 and rel % 4 == 0:
-                w = struct.unpack_from('<I', buf, fo)[0]
-                if (w & 0xffe00000) == 0xd4200000:
-                    va = code_base_va + rel
-                    imm = (w >> 5) & 0xffff
-                    xrefs = []
-                    for j in range(max(0, (rel - 0x400)//4), min(len(words), (rel + 0x400)//4)):
-                        ww = words[j]
-                        t = branch_target(j, ww)
-                        if t is not None and (va - 32 <= t <= va) and (code_base_va + j*4) != va:
-                            ins = next(md.disasm(ww.to_bytes(4,'little'), code_base_va+j*4))
-                            xrefs.append((hex(code_base_va + j*4 - BASE), f'{ww:08x}', ins.mnemonic + ' ' + ins.op_str, hex(t - BASE)))
-                    brk_list.append((hex(va-BASE), hex(va), hex(fo), imm, xrefs))
-        for item in brk_list[:150]:
-            log(f'BRK off={item[0]} va={item[1]} fo={item[2]} imm={item[3]:#x} xrefs={len(item[4])}')
-            for x in item[4][:12]:
-                log('   xref ' + repr(x))
-
-        log('=== EXEC CAVES ===')
-        for s in segs:
-            if s['prot'] & 4:
-                data = buf[s['fo']:s['fo']+s['fs']]
-                i = 0
-                caves = []
-                while i < len(data):
-                    if data[i] == 0:
-                        j = i + 1
-                        while j < len(data) and data[j] == 0:
-                            j += 1
-                        if j - i >= 16384:
-                            caves.append((j-i, s['va']+i, s['fo']+i))
-                        i = j
-                    else:
-                        i += 1
-                caves.sort(reverse=True)
-                log(f"{s['name']} prot={s['prot']} vsz-fs={s['vsz']-s['fs']:#x} caves={[(hex(c[0]), hex(c[1]), hex(c[2]), 'va-fo='+hex(c[1]-c[2])) for c in caves[:10]]}")
-            else:
-                log(f"{s['name']} (nonexec prot={s['prot']}) vsz={s['vsz']:#x} fs={s['fs']:#x} bss_tail={s['vsz']-s['fs']:#x}")
+            dis_range(va, size, nm)
+        for nm in ['_vm_page_init', '_pmap_startup']:
+            dis_sym(nm, 0x6000)
+        for off in [0x4adf200, 0x4adf300, 0x4adf500, 0x4adfb80, 0x4b66ec0]:
+            dis_range(BASE + off, 0x180, f'probe-offset {off:#x}')
         Path('disasm.txt').write_text('\n'.join(dis))
+        log(f'disasm lines={len(dis)}')
 
-    # Write FAT replacement test summary
-    if Path('fat.img').exists() and Path('kqud_template.macho').exists():
-        try:
-            Path('fat_test.img').write_bytes(Path('fat.img').read_bytes())
-            rc, so, se = run(['mcopy', '-o', '-i', 'fat_test.img', 'kqud_template.macho', '::/EFI/UniXNU/Payloads/kernel.macho'], timeout=120)
-            log(f'mcopy replace kernel rc={rc} err={se} fat_test_size={os.path.getsize("fat_test.img")}')
-            rc, so, se = run(['mcopy', '-o', '-i', 'fat_test.img', '::/EFI/UniXNU/Payloads/kernel.macho', 'reextract.macho'], timeout=60)
-            same = (md5('reextract.macho') == md5('kqud_template.macho')) if os.path.exists('reextract.macho') else False
-            log(f'mcopy re-extract match={same}')
-        except Exception:
-            log('mcopy replace err: ' + traceback.format_exc())
+        te = next((s for s in segs if s['name'] == '__TEXT_EXEC'), None)
+        if te:
+            cbv, cbf, cbs = te['va'], te['fo'], te['fs']
+            words = struct.unpack_from('<%dI' % (cbs//4), buf, cbf)
+            def bt(i, w):
+                va = cbv + i*4
+                if (w & 0x7c000000) == 0x14000000:
+                    im = w & 0x3ffffff
+                    if im & 0x2000000:
+                        im -= 0x4000000
+                    return va + (im << 2)
+                if (w & 0x7e000000) in (0x34000000, 0x36000000) or (w & 0xff000010) == 0x54000000:
+                    if (w & 0x7e000000) == 0x36000000:
+                        im = (w >> 5) & 0x3fff
+                        if im & 0x2000:
+                            im -= 0x4000
+                    else:
+                        im = (w >> 5) & 0x7ffff
+                        if im & 0x40000:
+                            im -= 0x80000
+                    return va + (im << 2)
+                return None
+            log('=== BRK SCAN ===')
+            cnt = 0
+            for j in range(len(words)):
+                w = words[j]
+                if (w & 0xffe00000) == 0xd4200000:
+                    va = cbv + j*4
+                    xr = []
+                    for k2 in range(max(0, j-64), min(len(words), j+64)):
+                        t = bt(k2, words[k2])
+                        if t is not None and va - 32 <= t <= va and k2 != j:
+                            xr.append(hex(cbv + k2*4 - BASE) + ':' + f'{words[k2]:08x}')
+                    log(f'BRK off={va-BASE:#x} imm={(w>>5)&0xffff:#x} xrefs={xr[:6]}')
+                    cnt += 1
+            log(f'total brk={cnt}')
+            log('=== CAVES ===')
+            for s in segs:
+                if s['prot'] & 4:
+                    data = buf[s['fo']:s['fo']+s['fs']]
+                    best, i = [], 0
+                    while i < len(data):
+                        if data[i] == 0:
+                            k2 = i+1
+                            while k2 < len(data) and data[k2] == 0:
+                                k2 += 1
+                            if k2-i >= 8192:
+                                best.append((k2-i, s['va']+i, s['fo']+i))
+                            i = k2
+                        else:
+                            i += 1
+                    best.sort(reverse=True)
+                    log(f"{s['name']} vsz-fs={s['vsz']-s['fs']:#x} caves={[(hex(a), hex(b), hex(c)) for a,b,c in best[:6]]}")
+                else:
+                    log(f"{s['name']} nonexec vsz={s['vsz']:#x} fs={s['fs']:#x} tail={s['vsz']-s['fs']:#x}")
 
 if __name__ == '__main__':
     try:
@@ -336,7 +277,5 @@ if __name__ == '__main__':
         log('EXCEPTION:\n' + traceback.format_exc())
     Path('recon.txt').write_text('\n'.join(out))
     if not Path('disasm.txt').exists():
-        Path('disasm.txt').write_text('(no disasm produced)')
-    sstatus('uploading release assets recon.txt / disasm.txt')
-    subprocess.run(['bash', '-c', 'gh release delete recon-277 -y 2>/dev/null || true; gh release create recon-277 recon.txt disasm.txt --title recon-277 --notes "recon report"'], check=False)
-    sstatus('release upload attempted, done')
+        Path('disasm.txt').write_text('(none)')
+    subprocess.run(['bash', '-c', 'gh release delete recon-277b -y 2>/dev/null || true; gh release create recon-277b recon.txt disasm.txt --title recon-277b --notes r'], check=False)
