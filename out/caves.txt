@@ -1,0 +1,10 @@
+cave len=0x2eac fo=0x5225154 va=0xfffffff00c229154 pa=0x85265154 in_section=None
+
+[dl] boot276.img size=42397696
+[dl] TianoCompress size=220160
+koff=0x3f4c00
+ncmds=94 sizeofcmds=0x1ab8
+__TEXT_EXEC va=0xfffffff008b40000 vsz=0x36ec000 fo=0x1b3c000 fs=0x36ec000 nsects=0
+sections parsed=0
+candidates>=4K: 1
+cave len=0x2eac fo=0x5225154 va=0xfffffff00c229154 pa=0x85265154 in_section=None
