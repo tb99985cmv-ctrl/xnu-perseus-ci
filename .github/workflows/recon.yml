@@ -1,0 +1,22 @@
+name: recon277
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mtools
+          pip install capstone
+      - name: run recon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 recon.py
