@@ -1,5 +1,3 @@
-cave len=0x2eac fo=0x5225154 va=0xfffffff00c229154 pa=0x85265154 in_section=None
-
 [dl] boot276.img size=42397696
 [dl] TianoCompress size=220160
 koff=0x3f4c00
