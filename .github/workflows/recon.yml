@@ -3,14 +3,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: recon277
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   recon:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: config git
+        run: |
+          git config user.name "ci"
+          git config user.email "ci@local"
+          git config pull.rebase true
       - name: deps
         run: |
           sudo apt-get update
@@ -19,4 +27,5 @@ jobs:
       - name: run recon
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 recon.py
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -u recon.py
