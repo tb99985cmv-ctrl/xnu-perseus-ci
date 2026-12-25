@@ -2,28 +2,155 @@
 [dl] boot276.img ok 42397696
 [dl] TianoCompress size=220160
 [dl] TianoCompress ok 220160
-ready boot=True tiano=True
-boot276 md5=4505d1be1c6e2ca9a4b8acd6702f98a8 len=42397696
-ks=0x1acb83 pg=0x100 rs=0x26c0388 ro=0x1acd00 nat=0x1ae000
+ks=0x1acb83 rs=0x26c0388 page=4096
+ro=0x1ae000 nat=0x1ae000 bootlen=42397696
 FAT 268435456 chunk 1048576 count 256
-FAT decoded 268435456
-extract rc=0  size=142557184
-k276 md5=e42e9418ce01c5c4a83ecef564a44ba1
-PATCH 0x4adfbd8 vm_page_init assert brk #0xbffc -> nop (fall through to range check) (d437ff80->d503201f)
-PATCH 0x4adfc28 vm_page_init assert brk #0xbffc -> nop (fall through to continuation) (d437ff80->d503201f)
+fat_orig 268435456 md5=17349b9d6f2dc543fc2466f8995f41a8
+extract rc=0 size=142557184 md5=e42e9418ce01c5c4a83ecef564a44ba1
+PATCH 0x4adfbd8 assert brk #0xbffc -> nop (fall through to range check) (d437ff80->d503201f) match=True
+PATCH 0x4adfc28 assert brk #0xbffc -> nop (fall through to continuation) (d437ff80->d503201f) match=True
 k277 md5=6e53a18f21aea76ea2e6c0331e61c262
-mcopy in rc=0 
-roundtrip md5=6e53a18f21aea76ea2e6c0331e61c262
-new FAT blob 75200912 (orig 40633224)
-boot-277.img len=76957440 md5=5d5fdf55481eda69398d90194acb9de8
-part0 size=7340032
-part1 size=7340032
-part2 size=7340032
-part3 size=7340032
-part4 size=7340032
-part5 size=7340032
-part6 size=7340032
-part7 size=7340032
-part8 size=7340032
-part9 size=7340032
-part10 size=3557120
+mcopy rc=0 
+fat_new 268435456 md5=b2130401bacdfdc44a3c0c7f629c8221
+  recompressed chunk 0: 1048576 -> 63554 (orig 391355)
+  recompressed chunk 1: 1048576 -> 366732 (orig 38547)
+  recompressed chunk 2: 1048576 -> 57279 (orig 397333)
+  recompressed chunk 3: 1048576 -> 366273 (orig 26452)
+  recompressed chunk 4: 1048576 -> 93449 (orig 320441)
+  recompressed chunk 5: 1048576 -> 192178 (orig 309059)
+  recompressed chunk 6: 1048576 -> 96085 (orig 309402)
+  recompressed chunk 7: 1048576 -> 405801 (orig 215416)
+  recompressed chunk 8: 1048576 -> 455796 (orig 287593)
+  recompressed chunk 9: 1048576 -> 250320 (orig 463087)
+  recompressed chunk 10: 1048576 -> 233967 (orig 277276)
+  recompressed chunk 11: 1048576 -> 237746 (orig 233367)
+  recompressed chunk 12: 1048576 -> 253055 (orig 428456)
+  recompressed chunk 13: 1048576 -> 208397 (orig 266200)
+  recompressed chunk 14: 1048576 -> 176541 (orig 277907)
+  recompressed chunk 15: 1048576 -> 182940 (orig 175085)
+  recompressed chunk 16: 1048576 -> 148944 (orig 283968)
+  recompressed chunk 17: 1048576 -> 531 (orig 279767)
+  recompressed chunk 18: 1048576 -> 531 (orig 106749)
+  recompressed chunk 19: 1048576 -> 91357 (orig 154205)
+  recompressed chunk 20: 1048576 -> 167175 (orig 140297)
+  recompressed chunk 21: 1048576 -> 25195 (orig 172754)
+  recompressed chunk 22: 1048576 -> 7626 (orig 151120)
+  recompressed chunk 23: 1048576 -> 131081 (orig 265279)
+  recompressed chunk 139: 1048576 -> 121574 (orig 107563)
+  recompressed chunk 140: 1048576 -> 315043 (orig 531)
+  recompressed chunk 141: 1048576 -> 314550 (orig 531)
+  recompressed chunk 142: 1048576 -> 308514 (orig 531)
+  recompressed chunk 143: 1048576 -> 215261 (orig 531)
+  recompressed chunk 144: 1048576 -> 292160 (orig 531)
+  recompressed chunk 145: 1048576 -> 454224 (orig 531)
+  recompressed chunk 146: 1048576 -> 280442 (orig 531)
+  recompressed chunk 147: 1048576 -> 231394 (orig 531)
+  recompressed chunk 148: 1048576 -> 429297 (orig 531)
+  recompressed chunk 149: 1048576 -> 267854 (orig 531)
+  recompressed chunk 150: 1048576 -> 276215 (orig 531)
+  recompressed chunk 151: 1048576 -> 173294 (orig 531)
+  recompressed chunk 152: 1048576 -> 295132 (orig 531)
+  recompressed chunk 153: 1048576 -> 267908 (orig 531)
+  recompressed chunk 154: 1048576 -> 103377 (orig 531)
+  recompressed chunk 155: 1048576 -> 157792 (orig 531)
+  recompressed chunk 156: 1048576 -> 141722 (orig 531)
+  recompressed chunk 157: 1048576 -> 172961 (orig 531)
+  recompressed chunk 158: 1048576 -> 147978 (orig 531)
+  recompressed chunk 159: 1048576 -> 266293 (orig 531)
+  recompressed chunk 160: 1048576 -> 145591 (orig 531)
+  recompressed chunk 161: 1048576 -> 125302 (orig 531)
+  recompressed chunk 162: 1048576 -> 463731 (orig 531)
+  recompressed chunk 163: 1048576 -> 183621 (orig 531)
+  recompressed chunk 164: 1048576 -> 431963 (orig 531)
+  recompressed chunk 165: 1048576 -> 197287 (orig 531)
+  recompressed chunk 166: 1048576 -> 139207 (orig 531)
+  recompressed chunk 167: 1048576 -> 374167 (orig 531)
+  recompressed chunk 168: 1048576 -> 391550 (orig 531)
+  recompressed chunk 169: 1048576 -> 414307 (orig 531)
+  recompressed chunk 170: 1048576 -> 391293 (orig 531)
+  recompressed chunk 171: 1048576 -> 378593 (orig 531)
+  recompressed chunk 172: 1048576 -> 374271 (orig 531)
+  recompressed chunk 173: 1048576 -> 365680 (orig 531)
+  recompressed chunk 174: 1048576 -> 423230 (orig 531)
+  recompressed chunk 175: 1048576 -> 420944 (orig 531)
+  recompressed chunk 176: 1048576 -> 329595 (orig 531)
+  recompressed chunk 177: 1048576 -> 386363 (orig 531)
+  recompressed chunk 178: 1048576 -> 430566 (orig 531)
+  recompressed chunk 179: 1048576 -> 421206 (orig 531)
+  recompressed chunk 180: 1048576 -> 407753 (orig 531)
+  recompressed chunk 181: 1048576 -> 365079 (orig 531)
+  recompressed chunk 182: 1048576 -> 400332 (orig 531)
+  recompressed chunk 183: 1048576 -> 381990 (orig 531)
+  recompressed chunk 184: 1048576 -> 403172 (orig 531)
+  recompressed chunk 185: 1048576 -> 398412 (orig 531)
+  recompressed chunk 186: 1048576 -> 323325 (orig 531)
+  recompressed chunk 187: 1048576 -> 320504 (orig 531)
+  recompressed chunk 188: 1048576 -> 421850 (orig 531)
+  recompressed chunk 189: 1048576 -> 462492 (orig 531)
+  recompressed chunk 190: 1048576 -> 481126 (orig 531)
+  recompressed chunk 191: 1048576 -> 735947 (orig 531)
+  recompressed chunk 192: 1048576 -> 588080 (orig 531)
+  recompressed chunk 193: 1048576 -> 433175 (orig 531)
+  recompressed chunk 194: 1048576 -> 457079 (orig 531)
+  recompressed chunk 195: 1048576 -> 375478 (orig 531)
+  recompressed chunk 196: 1048576 -> 353275 (orig 531)
+  recompressed chunk 197: 1048576 -> 362659 (orig 531)
+  recompressed chunk 198: 1048576 -> 398068 (orig 531)
+  recompressed chunk 199: 1048576 -> 381525 (orig 531)
+  recompressed chunk 200: 1048576 -> 421944 (orig 531)
+  recompressed chunk 201: 1048576 -> 421852 (orig 531)
+  recompressed chunk 202: 1048576 -> 373179 (orig 531)
+  recompressed chunk 203: 1048576 -> 307407 (orig 531)
+  recompressed chunk 204: 1048576 -> 303367 (orig 531)
+  recompressed chunk 205: 1048576 -> 316287 (orig 531)
+  recompressed chunk 206: 1048576 -> 264056 (orig 531)
+  recompressed chunk 207: 1048576 -> 236868 (orig 531)
+  recompressed chunk 208: 1048576 -> 328589 (orig 531)
+  recompressed chunk 209: 1048576 -> 425355 (orig 531)
+  recompressed chunk 210: 1048576 -> 518562 (orig 531)
+  recompressed chunk 211: 1048576 -> 583896 (orig 531)
+  recompressed chunk 212: 1048576 -> 491544 (orig 531)
+  recompressed chunk 213: 1048576 -> 536215 (orig 531)
+  recompressed chunk 214: 1048576 -> 515496 (orig 531)
+  recompressed chunk 215: 1048576 -> 513563 (orig 531)
+  recompressed chunk 216: 1048576 -> 556609 (orig 531)
+  recompressed chunk 217: 1048576 -> 580057 (orig 531)
+  recompressed chunk 218: 1048576 -> 567263 (orig 531)
+  recompressed chunk 219: 1048576 -> 546836 (orig 531)
+  recompressed chunk 220: 1048576 -> 496417 (orig 531)
+  recompressed chunk 221: 1048576 -> 478055 (orig 531)
+  recompressed chunk 222: 1048576 -> 471918 (orig 531)
+  recompressed chunk 223: 1048576 -> 395246 (orig 531)
+  recompressed chunk 224: 1048576 -> 277409 (orig 531)
+  recompressed chunk 225: 1048576 -> 153467 (orig 531)
+  recompressed chunk 226: 1048576 -> 97850 (orig 531)
+  recompressed chunk 228: 1048576 -> 20829 (orig 531)
+  recompressed chunk 230: 1048576 -> 29078 (orig 531)
+  recompressed chunk 231: 1048576 -> 72964 (orig 531)
+  recompressed chunk 232: 1048576 -> 92806 (orig 531)
+  recompressed chunk 233: 1048576 -> 235726 (orig 531)
+  recompressed chunk 234: 1048576 -> 274221 (orig 531)
+  recompressed chunk 235: 1048576 -> 290182 (orig 531)
+  recompressed chunk 236: 1048576 -> 269069 (orig 531)
+  recompressed chunk 237: 1048576 -> 261984 (orig 531)
+  recompressed chunk 238: 1048576 -> 297779 (orig 531)
+  recompressed chunk 239: 1048576 -> 276045 (orig 531)
+  recompressed chunk 240: 1048576 -> 279523 (orig 531)
+  recompressed chunk 241: 1048576 -> 363759 (orig 531)
+  recompressed chunk 242: 1048576 -> 236484 (orig 531)
+  recompressed chunk 243: 1048576 -> 185202 (orig 531)
+  recompressed chunk 244: 1048576 -> 168895 (orig 531)
+  recompressed chunk 245: 1048576 -> 160590 (orig 531)
+  recompressed chunk 246: 1048576 -> 149494 (orig 531)
+  recompressed chunk 247: 1048576 -> 142451 (orig 531)
+  recompressed chunk 248: 1048576 -> 135406 (orig 531)
+  recompressed chunk 249: 1048576 -> 123523 (orig 531)
+  recompressed chunk 250: 1048576 -> 119029 (orig 531)
+  recompressed chunk 251: 1048576 -> 172146 (orig 531)
+  recompressed chunk 252: 1048576 -> 156130 (orig 531)
+  recompressed chunk 253: 1048576 -> 117862 (orig 531)
+  recompressed chunk 254: 1048576 -> 104095 (orig 531)
+  recompressed chunk 255: 1048576 -> 107185 (orig 531)
+changed chunks=139 new blob=75200912 orig=40633224
+VERIFY decoded len=268435456 md5=b2130401bacdfdc44a3c0c7f629c8221 expect=b2130401bacdfdc44a3c0c7f629c8221 ok=True
+boot-277.img len=76963840 expected_len=76963840 md5=a6219e13cc5ae962a2288df207ea1ac8
