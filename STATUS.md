@@ -8,3 +8,4 @@
 17:29:32 kqud_template.macho remote size=142557184
 17:29:38 kqud_template.macho parallel dl ok size=142557184 in 3.7s (36.68 MB/s)
 17:29:42 uploading release assets recon.txt / disasm.txt
+17:29:47 release upload attempted, done
