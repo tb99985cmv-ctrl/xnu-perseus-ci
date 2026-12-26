@@ -49,34 +49,37 @@ def build():
     if rc: raise RuntimeError('link fail:\n' + so + se)
     run(['aarch64-linux-gnu-objcopy','-O','binary','bare.elf','bare.bin'])
     b = bytearray(Path('bare.bin').read_bytes())
-    # pad image to 64KB so decompressed image covers bss region too, set image_size
     while len(b) % 4096: b.append(0)
     struct.pack_into('<Q', b, 8, 0x8000)
     struct.pack_into('<Q', b, 16, len(b))
     struct.pack_into('<Q', b, 24, 0)
     struct.pack_into('<I', b, 56, 0x644d5241)
-    raw_len = len(b)
     buf = io.BytesIO()
     with gzip.GzipFile(filename='', mode='wb', fileobj=buf, mtime=0) as gz:
         gz.write(bytes(b))
     kernel_gz = buf.getvalue()
-    log(f'bare raw={raw_len} gzip={len(kernel_gz)}')
+    log(f'bare raw={len(b)} gzip={len(kernel_gz)}')
 
     dl('base.img', BOOT, 10)
     base = Path('base.img').read_bytes()
     page = struct.unpack_from('<I', base, 36)[0]
+    ksize_base = struct.unpack_from('<I', base, 8)[0]
+    rsize_base = struct.unpack_from('<I', base, 16)[0]
+    kpad_base = (page - ksize_base % page) % page
+    ram_off = page + ksize_base + kpad_base
+    ramdisk = base[ram_off:ram_off + rsize_base]
+    log(f'base kernel={ksize_base} ramdisk@{ram_off} size={len(ramdisk)} total={len(base)}')
+
     hdr = bytearray(base[:page])
-    dummy_ramdisk = gzip.compress(b'', mtime=0)
     struct.pack_into('<I', hdr, 8, len(kernel_gz))
-    struct.pack_into('<I', hdr, 16, len(dummy_ramdisk))
     kpad = (-len(kernel_gz)) % page
-    rpad = (-len(dummy_ramdisk)) % page
-    sha = hashlib.sha1()
-    sha.update(kernel_gz); sha.update(struct.pack('<I', len(kernel_gz)))
-    sha.update(dummy_ramdisk); sha.update(struct.pack('<I', len(dummy_ramdisk)))
-    sha.update(struct.pack('<I', 0)); sha.update(struct.pack('<I', 0))
-    hdr[128:160] = sha.digest() + b'\x00'*12
-    img = bytes(hdr) + kernel_gz + b'\x00'*kpad + dummy_ramdisk + b'\x00'*rpad
+    img = bytes(hdr) + kernel_gz + b'\x00'*kpad + ramdisk
+    rpad = (-len(ramdisk)) % page
+    img += b'\x00'*rpad
+    # append whatever trailed base's ramdisk (if any)
+    tail_off = ram_off + rsize_base + ((-rsize_base) % page)
+    if tail_off < len(base):
+        img += base[tail_off:]
     Path('out').mkdir(exist_ok=True)
     Path('out/boot-bare.img').write_bytes(img)
     md5 = hashlib.md5(img).hexdigest()
@@ -91,7 +94,7 @@ def main():
         log(traceback.format_exc())
     Path('out').mkdir(exist_ok=True)
     Path('out/bare-build-log.txt').write_text('\n'.join(log_lines))
-    subprocess.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && git commit -m "bare build [skip ci]" && (git pull --rebase -q || true) && git push'], check=False, timeout=600)
+    subprocess.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && git commit -m "bare build [skip ci]" && (git pull --rebase -q || true) && git push'], check=False, timeout=900)
 
 if __name__ == '__main__':
     main()
