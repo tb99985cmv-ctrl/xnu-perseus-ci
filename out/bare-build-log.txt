@@ -8,8 +8,6 @@ Traceback (most recent call last):
     if rc: raise RuntimeError('asm compile fail:\n' + so + se)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 RuntimeError: asm compile fail:
-/tmp/ccONXVzk.s: Assembler messages:
-bare/bare.S:61: Error: alignment not a power of 2
-bare/bare.S:67: Error: alignment not a power of 2
-bare/bare.S:99: Error: immediate out of range
+/tmp/ccwOuNcq.s: Assembler messages:
+bare/bare.S:86: Error: immediate out of range
 
