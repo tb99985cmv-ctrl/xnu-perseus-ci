@@ -1,0 +1,24 @@
+name: bare-cdc-image
+run-name: bare-${{ github.sha }}
+on:
+  push:
+    paths:
+      - 'bare/**'
+      - 'build_bare.py'
+      - '.github/workflows/bare.yml'
+  workflow_dispatch:
+concurrency:
+  group: bare-cdc-image
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: build
+        run: python3 build_bare.py
