@@ -1,7 +1,5 @@
-cc c rc=0
-cc S rc=0
+cc bare/cdc.c rc=0
+cc bare/bare.S rc=0
 ld rc=0
-bare.bin size=10135
-dl ok base.img 42397696
-image size=20480 page=4096 hdrver=1 md5=f24ed2fc2bbe8e2df853c8b9bd35bbc5
+image size=20480 kernel=12288 md5=d9f340f4d2b530f64f8d1d105d5c6585
 STATUS: BARE IMAGE READY
