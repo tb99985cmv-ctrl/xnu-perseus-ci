@@ -68,23 +68,27 @@ def build():
     kpad_base = (page - ksize_base % page) % page
     ram_off = page + ksize_base + kpad_base
     ramdisk = base[ram_off:ram_off + rsize_base]
-    log(f'base kernel={ksize_base} ramdisk@{ram_off} size={len(ramdisk)} total={len(base)}')
 
     hdr = bytearray(base[:page])
     struct.pack_into('<I', hdr, 8, len(kernel_gz))
     kpad = (-len(kernel_gz)) % page
     img = bytes(hdr) + kernel_gz + b'\x00'*kpad + ramdisk
-    rpad = (-len(ramdisk)) % page
-    img += b'\x00'*rpad
-    # append whatever trailed base's ramdisk (if any)
+    img += b'\x00'*((-len(ramdisk)) % page)
     tail_off = ram_off + rsize_base + ((-rsize_base) % page)
     if tail_off < len(base):
         img += base[tail_off:]
+
     Path('out').mkdir(exist_ok=True)
-    Path('out/boot-bare.img').write_bytes(img)
+    # cleanup old bareimg parts
+    for old in Path('out').glob('bareimg.part*'):
+        old.unlink()
+    part = 7340032
+    n = 0
+    for i in range(0, len(img), part):
+        Path(f'out/bareimg.part{n}').write_bytes(img[i:i+part]); n += 1
     md5 = hashlib.md5(img).hexdigest()
-    log(f'image size={len(img)} md5={md5}')
-    Path('out/MANIFEST_BARE.txt').write_text('filesize=' + str(len(img)) + '\nmd5=' + md5 + '\n')
+    Path('out/MANIFEST_BARE.txt').write_text(f'total_parts={n}\nfilesize={len(img)}\npart_bytes={part}\nmd5={md5}\n')
+    log(f'image size={len(img)} parts={n} md5={md5}')
 
 def main():
     try:
