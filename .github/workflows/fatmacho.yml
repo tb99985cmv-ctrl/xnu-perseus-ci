@@ -1,0 +1,26 @@
+name: fatmacho-image
+on:
+  push:
+    paths:
+      - 'fatmacho/**'
+      - 'build_fatmacho.py'
+      - '.github/workflows/fatmacho.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fatmacho-image
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - name: Build FAT Mach-O image
+        run: python3 -u build_fatmacho.py
