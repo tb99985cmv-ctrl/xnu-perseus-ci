@@ -15,7 +15,7 @@ def run(cmd, tmo=300):
     return p.returncode, p.stdout, p.stderr
 
 def rsize(url):
-    rc, so, se = run(['bash','-c','curl -sSL --max-time 30 -r 0-0 -D hdr.txt -o /dev/null "' + url + '"'], 60)
+    run(['bash','-c','curl -sSL --max-time 30 -r 0-0 -D hdr.txt -o /dev/null "' + url + '"'], 60)
     for line in Path('hdr.txt').read_text(errors='replace').splitlines():
         if line.lower().startswith('content-range:'):
             p = line.split('/')[-1].strip()
@@ -23,8 +23,6 @@ def rsize(url):
     raise RuntimeError('cannot get size of ' + url)
 
 def dl(name, url, workers=10):
-    if Path(name).exists() and Path(name).stat().st_size > 1000 and name != 'boot276.img':
-        return
     size = rsize(url)
     ch = (size + workers - 1)//workers
     tasks = [(i, i*ch, min(size-1,(i+1)*ch-1), f'{name}.p{i}') for i in range(workers) if i*ch <= size-1]
@@ -43,7 +41,7 @@ def dl(name, url, workers=10):
     for t in tasks: os.remove(t[3])
     print(f'[dl] {name} ok {os.path.getsize(name)}', flush=True)
 
-def build_macho(bin_bytes, klen):
+def build_macho_head(bin_bytes):
     assert len(bin_bytes) <= SEG_SIZE - CODE_OFF, f'binary too big {len(bin_bytes)}'
     hdr = struct.pack('<IIIIIIII', 0xfeedfacf, 0x0100000c, 0x80000002, 12, 2, 72+288, 0, 0)
     seg = struct.pack('<II16sQQQQIIII', 0x19, 72, b'__TEXT\x00'+b'\x00'*10, BASE_VA, SEG_SIZE, 0, SEG_SIZE, 7, 7, 0, 0)
@@ -56,7 +54,7 @@ def build_macho(bin_bytes, klen):
     payload = hdr_all + b'\x00'*(CODE_OFF - len(hdr_all)) + bin_bytes
     payload += b'\x00'*(SEG_SIZE - len(payload))
     assert len(payload) == SEG_SIZE
-    return payload + b'\x00'*(klen - SEG_SIZE)
+    return payload
 
 def main():
     Path('out').mkdir(exist_ok=True)
@@ -66,20 +64,19 @@ def main():
         Path('out/fm-build-log.txt').write_text('\n'.join(log_lines))
     cflags = ['-c','-O2','-nostdlib','-ffreestanding','-fno-stack-protector','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-march=armv8-a','-mgeneral-regs-only','-fno-pic','-fno-builtin']
     rc, so, se = run(['aarch64-linux-gnu-gcc'] + cflags + ['-o','fm_c.o','fatmacho/cdc_fm.c'], 180)
-    log(f'cc c rc={rc}\n{so}\n{se}')
-    if rc != 0: raise RuntimeError('c compile failed')
+    log(f'cc c rc={rc}')
+    if rc != 0: raise RuntimeError('c compile failed:\n' + se)
     rc, so, se = run(['aarch64-linux-gnu-gcc'] + cflags + ['-o','fm_s.o','fatmacho/macho.S'], 180)
-    log(f'cc s rc={rc}\n{so}\n{se}')
-    if rc != 0: raise RuntimeError('asm compile failed')
+    log(f'cc s rc={rc}')
+    if rc != 0: raise RuntimeError('asm compile failed:\n' + se)
     rc, so, se = run(['aarch64-linux-gnu-ld','-T','fatmacho/link.ld','-o','fm.elf','fm_s.o','fm_c.o'], 120)
-    log(f'ld rc={rc}\n{so}\n{se}')
-    if rc != 0: raise RuntimeError('link failed')
+    log(f'ld rc={rc}')
+    if rc != 0: raise RuntimeError('link failed:\n' + se)
     rc, so, se = run(['aarch64-linux-gnu-objcopy','-O','binary','fm.elf','fm.bin'], 60)
-    log(f'objcopy rc={rc}')
     if rc != 0: raise RuntimeError('objcopy failed')
     b = Path('fm.bin').read_bytes()
     log(f'fm.bin size={len(b)}')
-    macho_seg = build_macho(b, KLEN)
+    mhead = build_macho_head(b)
 
     dl('boot276.img', BOOT, 10)
     dl('TianoCompress', TIANO, 2)
@@ -93,12 +90,12 @@ def main():
     pos = img.find(b'UNXNFAT1', ro - pg*4, min(len(img), ro + pg*64))
     if pos < 0: raise RuntimeError('UNXNFAT1 not found')
     magic, fsize, chsize, count = struct.unpack('<8sQII', img[pos:pos+24])
-    log(f'container fsize={fsize} chsize={chsize} count={count}')
     ents = [struct.unpack('<II', img[pos+24+i*8:pos+32+i*8]) for i in range(count)]
     fat = bytearray()
     os.makedirs('work', exist_ok=True)
     for co, cl in ents:
         Path('work/a.bin').write_bytes(img[pos+co:pos+co+cl])
+        if os.path.exists('work/b.bin'): os.remove('work/b.bin')
         rc, so, se = run(['./TianoCompress','-d','--uefi','-q','-o','work/b.bin','work/a.bin'], 120)
         if rc != 0: raise RuntimeError('decode fail')
         fat.extend(Path('work/b.bin').read_bytes())
@@ -115,7 +112,8 @@ def main():
     if koff < 0: raise RuntimeError('original kernel.macho not found')
     log(f'kernel.macho fat offset={koff}')
 
-    fat[koff:koff+KLEN] = macho_seg
+    # minimal edit: only overwrite first SEG_SIZE (64KB) bytes of kernel.macho
+    fat[koff:koff+SEG_SIZE] = mhead
 
     out = bytearray(struct.pack('<8sQII', b'UNXNFAT1', fsize, chsize, count))
     out.extend(bytes(8*count))
@@ -128,6 +126,7 @@ def main():
         else:
             changed += 1
             Path('work/c.bin').write_bytes(seg_n)
+            if os.path.exists('work/d.bin'): os.remove('work/d.bin')
             rc, so, se = run(['./TianoCompress','-e','--uefi','-q','-o','work/d.bin','work/c.bin'], 120)
             if rc != 0: raise RuntimeError(f'encode {i} fail')
             cb = Path('work/d.bin').read_bytes()
@@ -142,6 +141,7 @@ def main():
     for i in range(struct.unpack_from('<I', nb, 20)[0]):
         co, cl = struct.unpack_from('<II', nb, 24+i*8)
         Path('work/a2.bin').write_bytes(nb[co:co+cl])
+        if os.path.exists('work/b2.bin'): os.remove('work/b2.bin')
         rc, so, se = run(['./TianoCompress','-d','--uefi','-q','-o','work/b2.bin','work/a2.bin'], 120)
         if rc != 0: raise RuntimeError('verify decode fail')
         ver.extend(Path('work/b2.bin').read_bytes())
@@ -153,16 +153,16 @@ def main():
     new.extend(out)
     new.extend(bytes((-len(new)) % pg))
     struct.pack_into('<I', new, 16, len(out))
-    Path('out/fatmacho-boot.img').write_bytes(bytes(new))
     h = hashlib.md5(bytes(new)).hexdigest()
     log(f'boot image len={len(new)} md5={h}')
 
-    for old in Path('out').glob('fm.part*'): old.unlink()
+    for old in list(Path('out').glob('fm.part*')) + list(Path('out').glob('fm2.part*')): old.unlink()
     sz = len(new); part = 7*1024*1024; n = 0
     for i in range(0, sz, part):
-        Path(f'out/fm.part{n}').write_bytes(bytes(new[i:i+part])); n += 1
+        Path(f'out/fm2.part{n}').write_bytes(bytes(new[i:i+part])); n += 1
     Path('out/MANIFEST_FM.txt').write_text(f'total_parts={n}\nfilesize={sz}\npart_bytes={part}\nmd5={h}\n')
-    log('STATUS: FAT MACHO IMAGE READY')
+    Path('out/fatmacho-boot.img').unlink(missing_ok=True)
+    log('STATUS: T1 IMAGE READY')
 
 if __name__ == '__main__':
     import subprocess as sp
@@ -174,5 +174,5 @@ if __name__ == '__main__':
         with open('out/fm-build-log.txt','a') as f:
             f.write('\nEXCEPTION:\n' + traceback.format_exc())
         ok = False
-    sp.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && (git commit -q -m "fatmacho build [skip ci]" || true) && (git pull --rebase -q || true) && git push -q'], check=False, timeout=600)
+    sp.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && (git commit -q -m "fatmacho T1 build [skip ci]" || true) && (git pull --rebase -q || true) && git push -q'], check=False, timeout=600)
     sys.exit(0 if ok else 1)
