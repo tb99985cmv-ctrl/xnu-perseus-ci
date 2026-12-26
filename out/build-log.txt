@@ -1,29 +1,17 @@
 [dl] boot276.img ok 42397696
 [dl] TianoCompress ok 220160
-cc rc=1
-EXCEPTION:
-Traceback (most recent call last):
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_cdc1.py", line 187, in <module>
-    main()
-    ~~~~^^
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_cdc1.py", line 79, in main
-    blob = build_blob()
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_cdc1.py", line 62, in build_blob
-    raise RuntimeError('compile fail:\n' + so + se)
-RuntimeError: compile fail:
-usbdbg.c: In function ‘px’:
-usbdbg.c:8:19: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
-    8 | #define RA(a)   (*(volatile u32 *)(a))
-      |                   ^
-usbdbg.c:21:38: note: in expansion of macro ‘RA’
-   21 | static void px(u32 x, u32 y, u32 c){ RA(FB + y*FBSTRIDE + x*4u) = c; }
-      |                                      ^~
-usbdbg.c: In function ‘usbdbg_body’:
-usbdbg.c:64:36: error: invalid suffix ‘Ru’ on integer constant
-   64 |  R(GEVNTSIZ0) = 4096u; R(DEVTEN) = 0x1FFRu;
-      |                                    ^~~~~~~
-usbdbg.c: At top level:
-usbdbg.c:76:1: warning: ‘naked’ attribute directive ignored [-Wattributes]
-   76 | __attribute__((naked, used)) void usbdbg_entry(void){
-      | ^~~~~~~~~~~~~
-
+cc rc=0
+ld rc=0
+blob size=1264 cave=11948 fits=True
+NOP 0x4adfbd8 old=d437ff80 match=True
+NOP 0x4adfc28 old=d437ff80 match=True
+blob written at fat=0x5619d54 pa=0x85265154 len=1264
+hook site_va=0xfffffff00bae3bd8 cave_va=0xfffffff00c229154 delta=0x74557c inrange=True
+hook encoded 941d155f at fat=0x4ed47d8
+k-patched md5=714005577f0a978580d50573843aad68
+  rechunk 78: 1048576 -> 511596 (orig 511589)
+  rechunk 86: 1048576 -> 479885 (orig 479010)
+changed=2 newblob=40634104 origblob=40633224
+VERIFY container ok=True
+boot-cdc1.img len=42397696 md5=231fd09b56600be6475a882ec7ef5b1c
+STATUS: IMAGE READY
