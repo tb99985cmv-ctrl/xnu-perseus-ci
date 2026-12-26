@@ -2,16 +2,16 @@
 [dl] TianoCompress ok 220160
 cc rc=0
 ld rc=0
-blob size=1264 cave=11948 fits=True
+blob size=1368 cave=11948 fits=True
 NOP 0x4adfbd8 old=d437ff80 match=True
 NOP 0x4adfc28 old=d437ff80 match=True
-blob written at fat=0x5619d54 pa=0x85265154 len=1264
+blob written at fat=0x5619d54 pa=0x85265154 len=1368
 hook site_va=0xfffffff00bae3bd8 cave_va=0xfffffff00c229154 delta=0x74557c inrange=True
 hook encoded 941d155f at fat=0x4ed47d8
-k-patched md5=714005577f0a978580d50573843aad68
+k-patched md5=04c735a270834ddd2ccd4a602187d2e0
   rechunk 78: 1048576 -> 511596 (orig 511589)
-  rechunk 86: 1048576 -> 479885 (orig 479010)
-changed=2 newblob=40634104 origblob=40633224
+  rechunk 86: 1048576 -> 479911 (orig 479010)
+changed=2 newblob=40634128 origblob=40633224
 VERIFY container ok=True
-boot-cdc1.img len=42397696 md5=231fd09b56600be6475a882ec7ef5b1c
+boot-cdc1.img len=42397696 md5=092bc90bba06fd33f8564be78650aace
 STATUS: IMAGE READY
