@@ -2,6 +2,7 @@ name: bare-cdc-image
 run-name: bare-${{ github.sha }}
 on:
   push:
+    branches: [main]
     paths:
       - 'bare/**'
       - 'build_bare.py'
@@ -15,10 +16,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
       - name: build
-        run: python3 build_bare.py
+        run: python3 -u build_bare.py
