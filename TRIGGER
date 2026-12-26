@@ -1,1 +1,1 @@
-2026-12-26 cdc1 rerun 2 (fix stray macro)
+2026-12-26 cdc1 rerun 3: gcc clocks + qusb2 phy
