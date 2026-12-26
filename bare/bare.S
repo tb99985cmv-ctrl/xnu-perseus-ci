@@ -1,25 +1,24 @@
 .section .text.head,"ax"
 .global _start
-.align 6
+.balign 64
 _start:
     b   _start_real
     .word 0
-    .quad 0                 /* text_offset (patched by build) */
-    .quad 0                 /* image_size (patched) */
-    .quad 0                 /* flags (patched) */
-    .quad 0                 /* res2 */
-    .quad 0                 /* res3 */
-    .quad 0                 /* res4 */
-    .word 0x644d5241        /* magic ARMd */
+    .quad 0                 /* text_offset */
+    .quad 0                 /* image_size */
+    .quad 0                 /* flags */
+    .quad 0
+    .quad 0
+    .quad 0
+    .word 0x644d5241        /* ARMd */
     .word 0
 
-.balign 4
+.balign 16
 _start_real:
     msr daifset, #0xf
     mrs x0, CurrentEL
     cmp x0, #8
     b.eq 1f
-    /* EL1 */
     mrs x1, sctlr_el1
     bic x1, x1, #0x1
     bic x1, x1, #0x4
@@ -28,8 +27,8 @@ _start_real:
     tlbi vmalle1
     dsb sy
     isb
-    adrp x1, vectors_el1
-    add  x1, x1, :lo12:vectors_el1
+    adrp x1, vectors
+    add  x1, x1, :lo12:vectors
     msr vbar_el1, x1
     b    2f
 1:
@@ -41,13 +40,12 @@ _start_real:
     tlbi alle2
     dsb sy
     isb
-    adrp x1, vectors_el2
-    add  x1, x1, :lo12:vectors_el2
+    adrp x1, vectors
+    add  x1, x1, :lo12:vectors
     msr vbar_el2, x1
 2:
     ldr x9, =0x85f00000
     mov sp, x9
-    /* clear bss */
     ldr x20, =__bss_start
     ldr x21, =__bss_end
 3:  cmp x20, x21
@@ -58,14 +56,8 @@ _start_real:
 5:  wfi
     b   5b
 
-.balign 11
-vectors_el1:
-    .rept 16
-    b sync_fault
-    .balign 128
-    .endr
-.balign 11
-vectors_el2:
+.balign 2048
+vectors:
     .rept 16
     b sync_fault
     .balign 128
@@ -74,7 +66,6 @@ vectors_el2:
 .balign 4
 .global sync_fault
 sync_fault:
-    /* record esr/far/elr and halt; draw red screen banner */
     ldr x0, =0x86005000
     mrs x1, esr_el1
     str x1, [x0]
@@ -82,10 +73,6 @@ sync_fault:
     str x1, [x0, #8]
     mrs x1, elr_el1
     str x1, [x0, #16]
-    mov x2, #0x20
-    mov w3, #0xff00
-    movk w3, #0x00ff, lsl #0
-    /* red = 0xFF0000FF? use bright red ARGB 0xFFFF0000 */
     ldr w3, =0xffff0000
     ldr x4, =0x9d400000
     mov x5, #0
