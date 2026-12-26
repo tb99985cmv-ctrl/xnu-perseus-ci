@@ -22,7 +22,6 @@ static void px(u32 x, u32 y, u32 c){ RA(FB + y*FBSTRIDE + x*4u) = c; }
 static void blk(u32 x0, u32 y0, u32 w, u32 h, u32 c){
   u32 x,y; for(y=y0;y<y0+h;y+=2){ for(x=x0;x<x0+w;x+=2){ px(x,y,c); px(x+1,y,c); px(x,y+1,c); px(x+1,y+1,c);} }
 }
-/* stage bar: N blocks lit; status bits shown above as 8 blocks (white=1) */
 static void draw(u32 stage, u32 bits){
   u32 i;
   blk(0, 900, 1080, 60, 0xFF000000u);
@@ -61,7 +60,7 @@ void usbdbg_body(void){
  R(DCFG) = (R(DCFG) & ~0x7u) | 0x1u;
  R(DCFG) = R(DCFG) & ~(0x7Fu << 25);
  R(GEVNTADR0) = (u32)RING_PA; R(GEVNTADR0+4) = (u32)(RING_PA>>32);
- R(GEVNTSIZ0) = 4096u; R(DEVTEN) = 0x1FFRu;
+ R(GEVNTSIZ0) = 4096u; R(DEVTEN) = 0x1FFu;
  draw(6, 0xC0u | (g?0x10u:0u));
  R(DCTL) = R(DCTL) & ~0x1u;
  for(i=0;i<300000u;i++){}
@@ -73,7 +72,7 @@ void usbdbg_body(void){
  }
 }
 
-__attribute__((naked, used)) void usbdbg_entry(void){
+__attribute__((used)) void usbdbg_entry(void){
  __asm__ volatile(
   "sub sp, sp, #0x110\n"
   "stp x0, x1, [sp, #0x00]\n" "stp x2, x3, [sp, #0x10]\n"
