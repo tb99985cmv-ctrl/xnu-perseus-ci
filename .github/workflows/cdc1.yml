@@ -1,0 +1,28 @@
+name: cdc1
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'usbdbg.c'
+      - 'build_cdc1.py'
+      - '.github/workflows/cdc1.yml'
+  workflow_dispatch:
+concurrency:
+  group: cdc1
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mtools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - name: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u build_cdc1.py
