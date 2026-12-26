@@ -1,28 +1,19 @@
-/* usbdbg: minimal DWC3 device-mode attach (milestone 1: bus attach test)
- * miracle: no interrupts, MMIO via identity-mapped physical addresses
- * loaded into __TEXT_EXEC cave VA 0xfffffff00c229154 (PA 0x85265154)
- */
 typedef unsigned int u32;
 typedef unsigned long long u64;
 
-#define DW 0x0A600000u          /* qcom dwc3 wrapper; core regs at +0xc100 */
+#define DW 0x0A600000u
 #define R(o) (*(volatile u32 *)(DW + (o)))
 
-#define GCTL       0xC110
-#define GSTS       0xC118
-#define GSNPSID    0xC120
-#define USBPHYCFG  0xC200
-#define TXFIFOSZ0  0xC300
-#define GEVNTADR0  0xC400
-#define GEVNTSIZ0  0xC408
+#define GCTL        0xC110
+#define GSNPSID     0xC120
+#define GEVNTADR0   0xC400
+#define GEVNTSIZ0   0xC408
 #define GEVNTCOUNT0 0xC40C
-#define DCFG       0xC700
-#define DCTL       0xC704
-#define DEVTEN     0xC708
-#define DSTS       0xC70C
-#define DALEPENA   0xC720
+#define DCFG        0xC700
+#define DCTL        0xC704
+#define DEVTEN      0xC708
 
-#define RING_PA    0x85266000ULL   /* 4 KiB event ring, inside the cave */
+#define RING_PA 0x85266000ULL
 
 static void save_status(u32 v) { *(volatile u32 *)(0x85265154u + 0xE00u) = v; }
 
@@ -32,31 +23,23 @@ void usbdbg_body(void)
     if (id == 0 || id == 0xffffffffu) { save_status(0xD1D1D1D1u); return; }
     save_status(id);
 
-    /* force device mode */
     R(GCTL) = R(GCTL) & ~0x3000u;
-    /* high-speed device, address 0 */
     R(DCFG) = (R(DCFG) & ~0x7u) | 0x1u;
     R(DCFG) = R(DCFG) & ~(0x7Fu << 25);
-
     save_status(id | 0x01000000u);
 
-    /* event ring */
     R(GEVNTADR0) = (u32)RING_PA;
     R(GEVNTADR0 + 4) = (u32)(RING_PA >> 32);
     R(GEVNTSIZ0) = 4096u;
-    R(GEVTENCOUNT_SAFE_DUMMY);
     R(DEVTEN) = 0x1FFu;
 
-    /* soft disconnect -> re-enumerate */
     R(DCTL) = R(DCTL) & ~0x1u;
     for (volatile u32 i = 0; i < 200000u; i++) { }
-    /* run */
     R(DCTL) = R(DCTL) | 0x1u;
-
     save_status(id | 0x02000000u);
-    /* poll a bit so the host can start enumeration */
+
     for (volatile u32 i = 0; i < 4000000u; i++) {
-        u32 c = R(GEVTCOUNT0);
+        u32 c = R(GEVNTCOUNT0);
         if (c & 0x0000FFFCu) save_status(id | 0x04000000u | (c & 0xFFFCu));
     }
     save_status(id | 0x08000000u);

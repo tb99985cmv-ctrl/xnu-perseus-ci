@@ -1,1 +1,1 @@
-2026-12-26 build run 3 delta-only
+2026-12-26 cdc1 rerun 2 (fix stray macro)
