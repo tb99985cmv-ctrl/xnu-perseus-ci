@@ -3,7 +3,6 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 BOOT = 'https://aka.doubaocdn.com/s/tXzYhAu8vO'
-
 log_lines = []
 def log(s=''):
     s = str(s); log_lines.append(s); print(s, flush=True)
@@ -36,49 +35,46 @@ def dl(name, url, workers=10):
     with open(name,'wb') as out:
         for t in tasks: out.write(Path(t[3]).read_bytes())
     for t in tasks: os.remove(t[3])
-    log('dl ok ' + name + ' ' + str(os.path.getsize(name)))
 
 def build():
     flags = ['-c','-O2','-nostdlib','-ffreestanding','-fno-stack-protector',
              '-fno-unwind-tables','-fno-asynchronous-unwind-tables',
              '-march=armv8-a','-mgeneral-regs-only','-fno-pic']
-    rc, so, se = run(['aarch64-linux-gnu-gcc'] + flags + ['-o','bare_c.o','bare/cdc.c'])
-    log('cc c rc=' + str(rc))
-    if rc: raise RuntimeError('c compile fail:\n' + so + se)
-    rc, so, se = run(['aarch64-linux-gnu-gcc'] + flags + ['-o','bare_s.o','bare/bare.S'])
-    log('cc S rc=' + str(rc))
-    if rc: raise RuntimeError('asm compile fail:\n' + so + se)
+    for src, out in [('bare/cdc.c','bare_c.o'), ('bare/bare.S','bare_s.o')]:
+        rc, so, se = run(['aarch64-linux-gnu-gcc'] + flags + ['-o',out,src])
+        log(f'cc {src} rc=' + str(rc))
+        if rc: raise RuntimeError('compile fail:\n' + so + se)
     rc, so, se = run(['aarch64-linux-gnu-ld','-T','bare/link.ld','-o','bare.elf','bare_s.o','bare_c.o'])
     log('ld rc=' + str(rc))
     if rc: raise RuntimeError('link fail:\n' + so + se)
     run(['aarch64-linux-gnu-objcopy','-O','binary','bare.elf','bare.bin'])
     b = bytearray(Path('bare.bin').read_bytes())
-    log('bare.bin size=' + str(len(b)))
-    struct.pack_into('<Q', b, 8, 0)
-    struct.pack_into('<Q', b, 16, len(b))
+    page = 4096
+    aligned = ((len(b) + page - 1) // page) * page
+    while len(b) < aligned: b.append(0)
+    struct.pack_into('<Q', b, 8, 0x8000)        # text_offset matching kernel_addr
+    struct.pack_into('<Q', b, 16, aligned)     # image_size page-aligned
     struct.pack_into('<Q', b, 24, 0)
     struct.pack_into('<I', b, 56, 0x644d5241)
 
     dl('base.img', BOOT, 10)
     base = Path('base.img').read_bytes()
     page = struct.unpack_from('<I', base, 36)[0]
-    hdr = bytearray(base[:page])   # clone base 4096B header (header_version=1 etc.)
+    hdr = bytearray(base[:page])
     kernel = bytes(b)
-    kpad = (-len(kernel)) % page
     dummy_ramdisk = b'\x00' * page
     struct.pack_into('<I', hdr, 8, len(kernel))
-    struct.pack_into('<I', hdr, 16, len(dummy_ramdisk))   # non-zero ramdisk
-    # id at offset 128 (32B) for v1
+    struct.pack_into('<I', hdr, 16, len(dummy_ramdisk))
     sha = hashlib.sha1()
     sha.update(kernel); sha.update(struct.pack('<I', len(kernel)))
     sha.update(dummy_ramdisk); sha.update(struct.pack('<I', len(dummy_ramdisk)))
     sha.update(struct.pack('<I', 0)); sha.update(struct.pack('<I', 0))
     hdr[128:160] = sha.digest() + b'\x00'*12
-    img = bytes(hdr) + kernel + b'\x00'*kpad + dummy_ramdisk
+    img = bytes(hdr) + kernel + dummy_ramdisk
     Path('out').mkdir(exist_ok=True)
     Path('out/boot-bare.img').write_bytes(img)
     md5 = hashlib.md5(img).hexdigest()
-    log(f'image size={len(img)} page={page} hdrver={struct.unpack_from("<I",hdr,40)[0]} md5={md5}')
+    log(f'image size={len(img)} kernel={len(kernel)} md5={md5}')
     Path('out/MANIFEST_BARE.txt').write_text('filesize=' + str(len(img)) + '\nmd5=' + md5 + '\n')
 
 def main():
