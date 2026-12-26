@@ -1,4 +1,4 @@
-import hashlib, os, struct, subprocess, traceback
+import gzip, hashlib, io, os, struct, subprocess, traceback
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
@@ -49,32 +49,38 @@ def build():
     if rc: raise RuntimeError('link fail:\n' + so + se)
     run(['aarch64-linux-gnu-objcopy','-O','binary','bare.elf','bare.bin'])
     b = bytearray(Path('bare.bin').read_bytes())
-    page = 4096
-    aligned = ((len(b) + page - 1) // page) * page
-    while len(b) < aligned: b.append(0)
-    struct.pack_into('<Q', b, 8, 0x8000)        # text_offset matching kernel_addr
-    struct.pack_into('<Q', b, 16, aligned)     # image_size page-aligned
+    # pad image to 64KB so decompressed image covers bss region too, set image_size
+    while len(b) % 4096: b.append(0)
+    struct.pack_into('<Q', b, 8, 0x8000)
+    struct.pack_into('<Q', b, 16, len(b))
     struct.pack_into('<Q', b, 24, 0)
     struct.pack_into('<I', b, 56, 0x644d5241)
+    raw_len = len(b)
+    buf = io.BytesIO()
+    with gzip.GzipFile(filename='', mode='wb', fileobj=buf, mtime=0) as gz:
+        gz.write(bytes(b))
+    kernel_gz = buf.getvalue()
+    log(f'bare raw={raw_len} gzip={len(kernel_gz)}')
 
     dl('base.img', BOOT, 10)
     base = Path('base.img').read_bytes()
     page = struct.unpack_from('<I', base, 36)[0]
     hdr = bytearray(base[:page])
-    kernel = bytes(b)
-    dummy_ramdisk = b'\x00' * page
-    struct.pack_into('<I', hdr, 8, len(kernel))
+    dummy_ramdisk = gzip.compress(b'', mtime=0)
+    struct.pack_into('<I', hdr, 8, len(kernel_gz))
     struct.pack_into('<I', hdr, 16, len(dummy_ramdisk))
+    kpad = (-len(kernel_gz)) % page
+    rpad = (-len(dummy_ramdisk)) % page
     sha = hashlib.sha1()
-    sha.update(kernel); sha.update(struct.pack('<I', len(kernel)))
+    sha.update(kernel_gz); sha.update(struct.pack('<I', len(kernel_gz)))
     sha.update(dummy_ramdisk); sha.update(struct.pack('<I', len(dummy_ramdisk)))
     sha.update(struct.pack('<I', 0)); sha.update(struct.pack('<I', 0))
     hdr[128:160] = sha.digest() + b'\x00'*12
-    img = bytes(hdr) + kernel + dummy_ramdisk
+    img = bytes(hdr) + kernel_gz + b'\x00'*kpad + dummy_ramdisk + b'\x00'*rpad
     Path('out').mkdir(exist_ok=True)
     Path('out/boot-bare.img').write_bytes(img)
     md5 = hashlib.md5(img).hexdigest()
-    log(f'image size={len(img)} kernel={len(kernel)} md5={md5}')
+    log(f'image size={len(img)} md5={md5}')
     Path('out/MANIFEST_BARE.txt').write_text('filesize=' + str(len(img)) + '\nmd5=' + md5 + '\n')
 
 def main():
