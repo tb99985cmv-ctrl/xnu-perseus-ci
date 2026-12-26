@@ -2,6 +2,8 @@ typedef unsigned int u32;
 #define DW     0x0A600000u
 #define GCC    0x00100000u
 #define QPHY   0x088E2000u
+#define FB     0x9D400000u
+#define FBSTRIDE 4320u
 #define R(o)    (*(volatile u32 *)(DW + (o)))
 #define RA(a)   (*(volatile u32 *)(a))
 #define GCTL   0xC110
@@ -15,52 +17,59 @@ typedef unsigned int u32;
 #define DCTL   0xC704
 #define DEVTEN 0xC708
 #define RING_PA 0x85266000ULL
-#define STATUS_PA 0x85265F54u
 
-struct pv { u32 off; u32 val; };
-static const struct pv qphy_v2[] = {
-{0x00,0x03},{0x0c,0x7c},{0x10,0x80},{0x14,0x0a},{0x1c,0x19},
-{0x194,0x40},{0x198,0x20},{0x214,0x21},{0x220,0x00},{0x224,0x58},
-{0x240,0x30},{0x244,0x29},{0x248,0xca},{0x24c,0x04},{0x250,0x03},{0x23c,0x00}
-};
-static void st(u32 v){ RA(STATUS_PA) = v; }
+static void px(u32 x, u32 y, u32 c){ RA(FB + y*FBSTRIDE + x*4u) = c; }
+static void blk(u32 x0, u32 y0, u32 w, u32 h, u32 c){
+  u32 x,y; for(y=y0;y<y0+h;y+=2){ for(x=x0;x<x0+w;x+=2){ px(x,y,c); px(x+1,y,c); px(x,y+1,c); px(x+1,y+1,c);} }
+}
+/* stage bar: N blocks lit; status bits shown above as 8 blocks (white=1) */
+static void draw(u32 stage, u32 bits){
+  u32 i;
+  blk(0, 900, 1080, 60, 0xFF000000u);
+  for(i=0;i<stage && i<8;i++) blk(20 + i*130, 900, 110, 60, 0xFFFFFFFFu);
+  blk(0, 1000, 1080, 60, 0xFF000000u);
+  for(i=0;i<8;i++) if(bits & (1u<<i)) blk(20 + i*130, 1000, 110, 60, 0xFF00FF00u);
+}
 
 void usbdbg_body(void){
- u32 i,id,lock=0,pll=0;
- /* GCC: clkref + aggre axi + usb30 prim branches */
- RA(GCC+0x8C008) |= 1u;
- RA(GCC+0x8201C) |= 1u;
+ u32 i,id,pll=0,g=0;
+ draw(1, 0);
+ RA(GCC+0x8C008) |= 1u; RA(GCC+0x8201C) |= 1u;
  RA(GCC+0xF00C) |= 1u; RA(GCC+0xF010) |= 1u; RA(GCC+0xF014) |= 1u;
- for(i=0;i<50000u;i++){}
- st(0xC1A00001u);
- /* QUSB2 PHY: clamp/powerdown, program v2 tbl, then release powerdown */
+ draw(2, 1);
  RA(QPHY+0x210) = 0x23u;
  for(i=0;i<2000u;i++){}
- for(i=0;i<(u32)(sizeof(qphy_v2)/sizeof(qphy_v2[0]));i++){
-   RA(QPHY+qphy_v2[i].off) = qphy_v2[i].val;
- }
- for(i=0;i<5000u;i++){}
- RA(QPHY+0x210) = 0x22u;   /* clear POWER_DOWN, keep clamp/freeze */
- for(i=0;i<60000u;i++){ pll = RA(QPHY+0x1A0); if(pll & 0x20u){ lock=1; break; } }
- st(0xC2000000u | (lock?0x1000u:0u) | (pll & 0xFFu));
- if(!lock) return;
- /* DWC3 core: device mode, HS only, event ring, requeue */
+ RA(QPHY+0x00) = 0x03u; RA(QPHY+0x0C) = 0x7Cu; RA(QPHY+0x10) = 0x80u;
+ RA(QPHY+0x14) = 0x0Au; RA(QPHY+0x1C) = 0x19u; RA(QPHY+0x194) = 0x40u;
+ RA(QPHY+0x198) = 0x20u; RA(QPHY+0x214) = 0x21u; RA(QPHY+0x220) = 0x00u;
+ RA(QPHY+0x224) = 0x58u; RA(QPHY+0x240) = 0x30u; RA(QPHY+0x244) = 0x29u;
+ RA(QPHY+0x248) = 0xCAu; RA(QPHY+0x24C) = 0x04u; RA(QPHY+0x250) = 0x03u;
+ RA(QPHY+0x23C) = 0x00u;
+ draw(3, 3);
+ RA(QPHY+0x210) = 0x22u;
+ for(i=0;i<80000u;i++){ pll = RA(QPHY+0x1A0); if(pll & 0x20u){ g=1; break; } }
+ draw(4, g ? (3u|0x10u) : 3u);
  id = R(GSNPSID);
- st(0xC3000000u | (id & 0xFFFFu));
+ if(id == 0u || id == 0xFFFFFFFFu){
+   draw(5, 0x20u | (g?0x10u:0u) | ((id==0u)?0x40u:0x80u));
+   return;
+ }
+ draw(5, 0xC0u | (g?0x10u:0u));
  R(GCTL) = R(GCTL) & ~0x3000u;
- R(GUSB3PIPECTL) = R(GUSB3PIPECTL) | (1u<<17);   /* U2SSDis: no SS pipe */
- R(GUSB2PHYCFG) = (R(GUSB2PHYCFG) & ~(1u<<6)) | (1u<<8); /* HS, no suspend */
+ R(GUSB3PIPECTL) = R(GUSB3PIPECTL) | (1u<<17);
+ R(GUSB2PHYCFG) = (R(GUSB2PHYCFG) & ~(1u<<6)) | (1u<<8);
  R(DCFG) = (R(DCFG) & ~0x7u) | 0x1u;
  R(DCFG) = R(DCFG) & ~(0x7Fu << 25);
  R(GEVNTADR0) = (u32)RING_PA; R(GEVNTADR0+4) = (u32)(RING_PA>>32);
- R(GEVNTSIZ0) = 4096u; R(DEVTEN) = 0x1FFu;
+ R(GEVNTSIZ0) = 4096u; R(DEVTEN) = 0x1FFRu;
+ draw(6, 0xC0u | (g?0x10u:0u));
  R(DCTL) = R(DCTL) & ~0x1u;
  for(i=0;i<300000u;i++){}
  R(DCTL) = R(DCTL) | 0x1u;
- st(0xC4000000u | (id & 0xFFFFu));
+ draw(7, 0xC0u | (g?0x10u:0u) | 0x100u);
  for(i=0;i<8000000u;i++){
    u32 c = R(GEVNTCOUNT0);
-   if(c & 0xFFFCu){ st(0xC5000000u | (c & 0xFFFCu)); break; }
+   if(c & 0xFFFCu){ draw(8, 0xC0u | (g?0x10u:0u) | 0x100u | 0x200u); break; }
  }
 }
 
