@@ -1,13 +1,6 @@
 cc c rc=0
-cc S rc=1
-Traceback (most recent call last):
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 68, in main
-    build()
-    ~~~~~^^
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 21, in build
-    if rc: raise RuntimeError('asm compile fail:\n' + so + se)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: asm compile fail:
-/tmp/ccwOuNcq.s: Assembler messages:
-bare/bare.S:86: Error: immediate out of range
-
+cc S rc=0
+ld rc=0
+bare.bin size=10135
+image size=16384 md5=a24024c5e95673cf6324755b06a20634
+STATUS: BARE IMAGE READY
