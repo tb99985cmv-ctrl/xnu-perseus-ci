@@ -1,0 +1,226 @@
+cc c rc=0
+
+fatmacho/cdc_fm.c: In function ‘dbg_put’:
+fatmacho/cdc_fm.c:85:39: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   85 | static void dbg_put(u32 idx, u32 v){ *(volatile u32 *)(DBG_BASE + idx * 4u) = v; }
+      |                                       ^
+fatmacho/cdc_fm.c: In function ‘ep_cmd’:
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:120:5: note: in expansion of macro ‘REG’
+  120 |     REG(DEPCMDPAR2(phys)) = p2;
+      |     ^~~
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:121:5: note: in expansion of macro ‘REG’
+  121 |     REG(DEPCMDPAR1(phys)) = p1;
+      |     ^~~
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:122:5: note: in expansion of macro ‘REG’
+  122 |     REG(DEPCMDPAR0(phys)) = p0;
+      |     ^~~
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:124:5: note: in expansion of macro ‘REG’
+  124 |     REG(DEPCMD(phys)) = cmd | BIT(10);
+      |     ^~~
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:128:17: note: in expansion of macro ‘REG’
+  128 |         u32 v = REG(DEPCMD(phys));
+      |                 ^~~
+fatmacho/cdc_fm.c:16:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   16 | #define REG(o)      (*(volatile u32 *)(DWBASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:131:12: note: in expansion of macro ‘REG’
+  131 |     return REG(DEPCMD(phys));
+      |            ^~~
+fatmacho/cdc_fm.c: In function ‘handle_setup’:
+fatmacho/cdc_fm.c:248:42: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  248 |             for (u32 i = 0; i < 7; i++) *(volatile u8 *)(BOUNCE_BUF + i) = line_coding[i];
+      |                                          ^
+fatmacho/cdc_fm.c:253:60: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  253 |             for (u32 i = 0; i < wLength && i < 4096; i++) *(volatile u8 *)(BOUNCE_BUF + i) = 0;
+      |                                                            ^
+fatmacho/cdc_fm.c:313:56: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  313 |         for (u32 i = 0; i < wLength && i < 4096; i++) *(volatile u8 *)(BOUNCE_BUF + i) = 0;
+      |                                                        ^
+fatmacho/cdc_fm.c: In function ‘ep0_event’:
+fatmacho/cdc_fm.c:327:63: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  327 |                 for (u32 i = 0; i < 7; i++) line_coding[i] = *(volatile u8 *)(LINE_BUF + i);
+      |                                                               ^
+fatmacho/cdc_fm.c: In function ‘service’:
+fatmacho/cdc_fm.c:381:20: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  381 |         u32 raw = *(volatile u32 *)(RING_BASE + lpos);
+      |                    ^
+fatmacho/cdc_fm.c:410:68: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  410 |                             for (u32 i = 0; i < got; i++) eb[i] = *(volatile u8 *)(RX_BUF + i);
+      |                                                                    ^
+fatmacho/cdc_fm.c: In function ‘bulk_poll’:
+fatmacho/cdc_fm.c:438:59: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  438 |             for (u32 i = 0; i < last_rx_len; i++) d[i] = *(volatile u8 *)(BOUNCE_BUF + 0x2000 + i);
+      |                                                           ^
+fatmacho/cdc_fm.c: In function ‘dwc_init’:
+fatmacho/cdc_fm.c:43:23: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+   43 | #define QPHYR(o)    (*(volatile u32 *)(QPHY_BASE + (o)))
+      |                       ^
+fatmacho/cdc_fm.c:470:34: note: in expansion of macro ‘QPHYR’
+  470 |     for (u32 k = 0; k < 16; k++) QPHYR(tbl[k][0]) = tbl[k][1];
+      |                                  ^~~~~
+fatmacho/cdc_fm.c: In function ‘main’:
+fatmacho/cdc_fm.c:519:35: warning: cast to pointer from integer of different size [-Wint-to-pointer-cast]
+  519 |     for (u32 i = 0; i < 64; i++) *(volatile u32 *)(DBG_BASE + i * 4u) = 0;
+      |                                   ^
+
+cc s rc=0
+
+
+ld rc=0
+
+
+objcopy rc=0
+fm.bin size=9616
+container fsize=268435456 chsize=1048576 count=256
+kernel.macho fat offset=4148224
+  rechunk 3: 1048576 -> 24251 (orig 26452)
+  rechunk 4: 1048576 -> 531 (orig 320441)
+  rechunk 5: 1048576 -> 531 (orig 309059)
+  rechunk 6: 1048576 -> 531 (orig 309402)
+  rechunk 7: 1048576 -> 531 (orig 215416)
+  rechunk 8: 1048576 -> 531 (orig 287593)
+  rechunk 9: 1048576 -> 531 (orig 463087)
+  rechunk 10: 1048576 -> 531 (orig 277276)
+  rechunk 11: 1048576 -> 531 (orig 233367)
+  rechunk 12: 1048576 -> 531 (orig 428456)
+  rechunk 13: 1048576 -> 531 (orig 266200)
+  rechunk 14: 1048576 -> 531 (orig 277907)
+  rechunk 15: 1048576 -> 531 (orig 175085)
+  rechunk 16: 1048576 -> 531 (orig 283968)
+  rechunk 17: 1048576 -> 531 (orig 279767)
+  rechunk 18: 1048576 -> 531 (orig 106749)
+  rechunk 19: 1048576 -> 531 (orig 154205)
+  rechunk 20: 1048576 -> 531 (orig 140297)
+  rechunk 21: 1048576 -> 531 (orig 172754)
+  rechunk 22: 1048576 -> 531 (orig 151120)
+  rechunk 23: 1048576 -> 531 (orig 265279)
+  rechunk 24: 1048576 -> 531 (orig 146803)
+  rechunk 25: 1048576 -> 531 (orig 123049)
+  rechunk 26: 1048576 -> 531 (orig 444606)
+  rechunk 27: 1048576 -> 531 (orig 187950)
+  rechunk 28: 1048576 -> 531 (orig 445604)
+  rechunk 29: 1048576 -> 531 (orig 197284)
+  rechunk 30: 1048576 -> 531 (orig 142010)
+  rechunk 31: 1048576 -> 531 (orig 360515)
+  rechunk 32: 1048576 -> 531 (orig 395052)
+  rechunk 33: 1048576 -> 531 (orig 417072)
+  rechunk 34: 1048576 -> 531 (orig 387550)
+  rechunk 35: 1048576 -> 531 (orig 378340)
+  rechunk 36: 1048576 -> 531 (orig 376558)
+  rechunk 37: 1048576 -> 531 (orig 364385)
+  rechunk 38: 1048576 -> 531 (orig 422693)
+  rechunk 39: 1048576 -> 531 (orig 420959)
+  rechunk 40: 1048576 -> 531 (orig 331718)
+  rechunk 41: 1048576 -> 531 (orig 384801)
+  rechunk 42: 1048576 -> 531 (orig 432088)
+  rechunk 43: 1048576 -> 531 (orig 418483)
+  rechunk 44: 1048576 -> 531 (orig 410392)
+  rechunk 45: 1048576 -> 531 (orig 365931)
+  rechunk 46: 1048576 -> 531 (orig 398711)
+  rechunk 47: 1048576 -> 531 (orig 383155)
+  rechunk 48: 1048576 -> 531 (orig 404052)
+  rechunk 49: 1048576 -> 531 (orig 398172)
+  rechunk 50: 1048576 -> 531 (orig 322186)
+  rechunk 51: 1048576 -> 531 (orig 319967)
+  rechunk 52: 1048576 -> 531 (orig 416715)
+  rechunk 53: 1048576 -> 531 (orig 465427)
+  rechunk 54: 1048576 -> 531 (orig 475756)
+  rechunk 55: 1048576 -> 531 (orig 738454)
+  rechunk 56: 1048576 -> 531 (orig 589874)
+  rechunk 57: 1048576 -> 531 (orig 433449)
+  rechunk 58: 1048576 -> 531 (orig 459816)
+  rechunk 59: 1048576 -> 531 (orig 375494)
+  rechunk 60: 1048576 -> 531 (orig 351713)
+  rechunk 61: 1048576 -> 531 (orig 363753)
+  rechunk 62: 1048576 -> 531 (orig 396938)
+  rechunk 63: 1048576 -> 531 (orig 384744)
+  rechunk 64: 1048576 -> 531 (orig 418307)
+  rechunk 65: 1048576 -> 531 (orig 422149)
+  rechunk 66: 1048576 -> 531 (orig 377040)
+  rechunk 67: 1048576 -> 531 (orig 307023)
+  rechunk 68: 1048576 -> 531 (orig 300658)
+  rechunk 69: 1048576 -> 531 (orig 322521)
+  rechunk 70: 1048576 -> 531 (orig 265111)
+  rechunk 71: 1048576 -> 531 (orig 231837)
+  rechunk 72: 1048576 -> 531 (orig 323419)
+  rechunk 73: 1048576 -> 531 (orig 427620)
+  rechunk 74: 1048576 -> 531 (orig 513930)
+  rechunk 75: 1048576 -> 531 (orig 584764)
+  rechunk 76: 1048576 -> 531 (orig 493250)
+  rechunk 77: 1048576 -> 531 (orig 540806)
+  rechunk 78: 1048576 -> 531 (orig 511589)
+  rechunk 79: 1048576 -> 531 (orig 510238)
+  rechunk 80: 1048576 -> 531 (orig 559284)
+  rechunk 81: 1048576 -> 531 (orig 578289)
+  rechunk 82: 1048576 -> 531 (orig 566886)
+  rechunk 83: 1048576 -> 531 (orig 546448)
+  rechunk 84: 1048576 -> 531 (orig 501482)
+  rechunk 85: 1048576 -> 531 (orig 473329)
+  rechunk 86: 1048576 -> 531 (orig 479010)
+  rechunk 87: 1048576 -> 531 (orig 391073)
+  rechunk 88: 1048576 -> 531 (orig 288389)
+  rechunk 89: 1048576 -> 531 (orig 150702)
+  rechunk 90: 1048576 -> 531 (orig 102769)
+  rechunk 92: 1048576 -> 531 (orig 20772)
+  rechunk 94: 1048576 -> 531 (orig 25985)
+  rechunk 95: 1048576 -> 531 (orig 72203)
+  rechunk 96: 1048576 -> 531 (orig 93463)
+  rechunk 97: 1048576 -> 531 (orig 233520)
+  rechunk 98: 1048576 -> 531 (orig 274325)
+  rechunk 99: 1048576 -> 531 (orig 289528)
+  rechunk 100: 1048576 -> 531 (orig 268921)
+  rechunk 101: 1048576 -> 531 (orig 261548)
+  rechunk 102: 1048576 -> 531 (orig 299228)
+  rechunk 103: 1048576 -> 531 (orig 274730)
+  rechunk 104: 1048576 -> 531 (orig 282114)
+  rechunk 105: 1048576 -> 531 (orig 369393)
+  rechunk 106: 1048576 -> 531 (orig 233244)
+  rechunk 107: 1048576 -> 531 (orig 185982)
+  rechunk 108: 1048576 -> 531 (orig 168196)
+  rechunk 109: 1048576 -> 531 (orig 160928)
+  rechunk 110: 1048576 -> 531 (orig 148940)
+  rechunk 111: 1048576 -> 531 (orig 143784)
+  rechunk 112: 1048576 -> 531 (orig 136251)
+  rechunk 113: 1048576 -> 531 (orig 123835)
+  rechunk 114: 1048576 -> 531 (orig 118288)
+  rechunk 115: 1048576 -> 531 (orig 170789)
+  rechunk 116: 1048576 -> 531 (orig 157618)
+  rechunk 117: 1048576 -> 531 (orig 117330)
+  rechunk 118: 1048576 -> 531 (orig 105132)
+  rechunk 119: 1048576 -> 531 (orig 106948)
+  rechunk 120: 1048576 -> 531 (orig 95602)
+  rechunk 121: 1048576 -> 531 (orig 179588)
+  rechunk 122: 1048576 -> 531 (orig 108673)
+  rechunk 123: 1048576 -> 531 (orig 374029)
+  rechunk 124: 1048576 -> 531 (orig 473475)
+  rechunk 125: 1048576 -> 531 (orig 250778)
+  rechunk 126: 1048576 -> 531 (orig 234158)
+  rechunk 127: 1048576 -> 531 (orig 230210)
+  rechunk 128: 1048576 -> 531 (orig 267226)
+  rechunk 129: 1048576 -> 531 (orig 196437)
+  rechunk 130: 1048576 -> 531 (orig 183800)
+  rechunk 131: 1048576 -> 531 (orig 186023)
+  rechunk 132: 1048576 -> 531 (orig 160393)
+  rechunk 135: 1048576 -> 531 (orig 79665)
+  rechunk 136: 1048576 -> 531 (orig 167575)
+  rechunk 137: 1048576 -> 531 (orig 36343)
+  rechunk 139: 1048576 -> 5040 (orig 107563)
+changed=132 newblob=993152 origrs=40633224
+VERIFY container ok=True
+boot image len=2756608 md5=9292367412b6ff79d262fc74cac50c08
+STATUS: FAT MACHO IMAGE READY
