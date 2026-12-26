@@ -1,25 +1,15 @@
+cc c rc=0
+cc S rc=1
 Traceback (most recent call last):
   File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 68, in main
     build()
     ~~~~~^^
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 16, in build
-    rc, so, se = run(['aarch64-linux-gnu-gcc'] + flags + ['-o','bare_c.o','bare/cdc.c'])
-                 ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 9, in run
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo)
-  File "/usr/lib/python3.14/subprocess.py", line 555, in run
-    with Popen(*popenargs, **kwargs) as process:
-         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
-    self._execute_child(args, executable, preexec_fn, close_fds,
-    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-                        pass_fds, cwd, env,
-                        ^^^^^^^^^^^^^^^^^^^
-    ...<5 lines>...
-                        gid, gids, uid, umask,
-                        ^^^^^^^^^^^^^^^^^^^^^^
-                        start_new_session, process_group)
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
-    raise child_exception_type(errno_num, err_msg, err_filename)
-FileNotFoundError: [Errno 2] No such file or directory: 'aarch64-linux-gnu-gcc'
+  File "/home/runner/work/xnu-perseus-ci/xnu-perseus-ci/build_bare.py", line 21, in build
+    if rc: raise RuntimeError('asm compile fail:\n' + so + se)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: asm compile fail:
+/tmp/ccONXVzk.s: Assembler messages:
+bare/bare.S:61: Error: alignment not a power of 2
+bare/bare.S:67: Error: alignment not a power of 2
+bare/bare.S:99: Error: immediate out of range
+
