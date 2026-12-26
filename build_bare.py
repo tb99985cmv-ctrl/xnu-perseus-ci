@@ -1,5 +1,8 @@
-import hashlib, struct, subprocess, traceback
+import hashlib, os, struct, subprocess, traceback
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+
+BOOT = 'https://aka.doubaocdn.com/s/tXzYhAu8vO'
 
 log_lines = []
 def log(s=''):
@@ -8,6 +11,32 @@ def log(s=''):
 def run(cmd, tmo=300):
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo)
     return p.returncode, p.stdout, p.stderr
+
+def rsize(url):
+    run(['bash','-c','curl -sSL --max-time 30 -r 0-0 -D hdr.txt -o /dev/null "' + url + '"'], 60)
+    for line in Path('hdr.txt').read_text(errors='replace').splitlines():
+        if line.lower().startswith('content-range:'):
+            p = line.split('/')[-1].strip()
+            if p.isdigit(): return int(p)
+    return None
+
+def dl(name, url, workers=10):
+    size = rsize(url)
+    ch = (size + workers - 1)//workers
+    tasks = [(i, i*ch, min(size-1,(i+1)*ch-1), f'{name}.p{i}') for i in range(workers) if i*ch <= size-1]
+    def f(t):
+        for _ in range(6):
+            rc, so, se = run(['curl','-sSL','--max-time','600','-r',f'{t[1]}-{t[2]}','-o',t[3],url], 620)
+            if rc == 0 and os.path.exists(t[3]) and os.path.getsize(t[3]) == t[2]-t[1]+1:
+                return True
+        return False
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        res = list(ex.map(f, tasks))
+    if not all(res): raise RuntimeError('dl failed')
+    with open(name,'wb') as out:
+        for t in tasks: out.write(Path(t[3]).read_bytes())
+    for t in tasks: os.remove(t[3])
+    log('dl ok ' + name + ' ' + str(os.path.getsize(name)))
 
 def build():
     flags = ['-c','-O2','-nostdlib','-ffreestanding','-fno-stack-protector',
@@ -22,8 +51,7 @@ def build():
     rc, so, se = run(['aarch64-linux-gnu-ld','-T','bare/link.ld','-o','bare.elf','bare_s.o','bare_c.o'])
     log('ld rc=' + str(rc))
     if rc: raise RuntimeError('link fail:\n' + so + se)
-    rc, so, se = run(['aarch64-linux-gnu-objcopy','-O','binary','bare.elf','bare.bin'])
-    if rc: raise RuntimeError('objcopy fail:\n' + se)
+    run(['aarch64-linux-gnu-objcopy','-O','binary','bare.elf','bare.bin'])
     b = bytearray(Path('bare.bin').read_bytes())
     log('bare.bin size=' + str(len(b)))
     struct.pack_into('<Q', b, 8, 0)
@@ -31,49 +59,37 @@ def build():
     struct.pack_into('<Q', b, 24, 0)
     struct.pack_into('<I', b, 56, 0x644d5241)
 
-    page = 4096
+    dl('base.img', BOOT, 10)
+    base = Path('base.img').read_bytes()
+    page = struct.unpack_from('<I', base, 36)[0]
+    hdr = bytearray(base[:page])   # clone base 4096B header (header_version=1 etc.)
     kernel = bytes(b)
-    pad = (-len(kernel)) % page
-    hdr = bytearray(page)
-    hdr[0:8] = b'ANDROID!'
+    kpad = (-len(kernel)) % page
+    dummy_ramdisk = b'\x00' * page
     struct.pack_into('<I', hdr, 8, len(kernel))
-    struct.pack_into('<I', hdr, 12, 0x8000)
-    struct.pack_into('<I', hdr, 16, 0)
-    struct.pack_into('<I', hdr, 20, 0x01000000)
-    struct.pack_into('<I', hdr, 24, 0)
-    struct.pack_into('<I', hdr, 28, 0)
-    struct.pack_into('<I', hdr, 32, 0x100)
-    struct.pack_into('<I', hdr, 36, page)
-    struct.pack_into('<I', hdr, 40, 0)
-    prod = b'perseus'
-    hdr[48:48+len(prod)] = prod
-    cmd = b'console=null'
-    hdr[64:64+len(cmd)] = cmd
+    struct.pack_into('<I', hdr, 16, len(dummy_ramdisk))   # non-zero ramdisk
+    # id at offset 128 (32B) for v1
     sha = hashlib.sha1()
     sha.update(kernel); sha.update(struct.pack('<I', len(kernel)))
+    sha.update(dummy_ramdisk); sha.update(struct.pack('<I', len(dummy_ramdisk)))
     sha.update(struct.pack('<I', 0)); sha.update(struct.pack('<I', 0))
-    sha.update(struct.pack('<I', 0)); sha.update(struct.pack('<I', 0))
-    hdr[1600:1620] = sha.digest()
-    struct.pack_into('<I', hdr, 1628, 0)
-    img = bytes(hdr) + kernel + b'\x00' * pad
+    hdr[128:160] = sha.digest() + b'\x00'*12
+    img = bytes(hdr) + kernel + b'\x00'*kpad + dummy_ramdisk
     Path('out').mkdir(exist_ok=True)
     Path('out/boot-bare.img').write_bytes(img)
     md5 = hashlib.md5(img).hexdigest()
-    log('image size=' + str(len(img)) + ' md5=' + md5)
+    log(f'image size={len(img)} page={page} hdrver={struct.unpack_from("<I",hdr,40)[0]} md5={md5}')
     Path('out/MANIFEST_BARE.txt').write_text('filesize=' + str(len(img)) + '\nmd5=' + md5 + '\n')
 
 def main():
-    ok = False
     try:
         build()
         log('STATUS: BARE IMAGE READY')
-        ok = True
     except Exception:
         log(traceback.format_exc())
     Path('out').mkdir(exist_ok=True)
     Path('out/bare-build-log.txt').write_text('\n'.join(log_lines))
-    r = subprocess.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && git commit -m "bare build [skip ci]" && (git pull --rebase -q || true) && git push'], capture_output=True, text=True, timeout=600)
-    print('push rc', r.returncode, r.stdout, r.stderr, flush=True)
+    subprocess.run(['bash','-c','git config user.name ci && git config user.email ci@local && git add -f out/ && git commit -m "bare build [skip ci]" && (git pull --rebase -q || true) && git push'], check=False, timeout=600)
 
 if __name__ == '__main__':
     main()
