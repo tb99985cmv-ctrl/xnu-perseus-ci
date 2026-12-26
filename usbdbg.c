@@ -1,7 +1,6 @@
 typedef unsigned int u32;
 typedef unsigned long long u64;
 
-/* XNU kernel linear map: VA = PA + L (verified against cave VA/PA and loader VA/PA) */
 #define L (0xFFFFFFF086FC4000ULL)
 #define KVA(pa) ((u64)(pa) + L)
 
@@ -31,7 +30,6 @@ typedef unsigned long long u64;
 static void blk(u32 x0, u32 y0, u32 w, u32 h, u32 c){
   u32 x,y; for(y=y0;y<y0+h;y+=2){ for(x=x0;x<x0+w;x+=2){ FBW(y*FBSTRIDE+x)=c; FBW(y*FBSTRIDE+x+1)=c; FBW((y+1)*FBSTRIDE+x)=c; FBW((y+1)*FBSTRIDE+x+1)=c; } }
 }
-/* stage count -> white blocks on row1; 16 status bits -> two rows of 8 green blocks */
 static void draw(u32 stage, u32 bits){
   u32 i;
   blk(0, 1800, 1080, 60, 0xFF000000u);
@@ -68,7 +66,7 @@ void usbdbg_body(void){
   DWr(GUSB2PHYCFG) = (DWr(GUSB2PHYCFG) & ~(1u<<6)) | (1u<<8);
   DWr(DCFG) = (DWr(DCFG) & ~0x7u) | 0x1u;
   DWr(DCFG) = DWr(DCFG) & ~(0x7Fu << 25);
-  DWr(GEVNTADR0) = (u32)KVA(RING_PA); DWr(GEVNTADR0+4) = (u32)(KVA(RING_PA)>>32);
+  DWr(GEVNTADR0) = (u32)RING_PA; DWr(GEVNTADR0+4) = 0u;
   DWr(GEVNTSIZ0) = 4096u; DWr(DEVTEN) = 0x1FFu;
   draw(6, 0x200u | (g?0x10u:0u));
   DWr(DCTL) = DWr(DCTL) & ~0x1u;
