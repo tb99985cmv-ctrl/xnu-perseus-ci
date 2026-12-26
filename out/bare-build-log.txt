@@ -1,5 +1,6 @@
 cc bare/cdc.c rc=0
 cc bare/bare.S rc=0
 ld rc=0
-image size=20480 kernel=12288 md5=d9f340f4d2b530f64f8d1d105d5c6585
+bare raw=12288 gzip=3679
+image size=12288 md5=71070306e4226a106b019560407a483d
 STATUS: BARE IMAGE READY
