@@ -2,6 +2,5 @@ cc bare/cdc.c rc=0
 cc bare/bare.S rc=0
 ld rc=0
 bare raw=12288 gzip=3679
-base kernel=1756035 ramdisk@1761280 size=40633224 total=42397696
-image size=40644608 md5=3b3b19713afa75a55ad285b162e996a8
+image size=40644608 parts=6 md5=3b3b19713afa75a55ad285b162e996a8
 STATUS: BARE IMAGE READY
