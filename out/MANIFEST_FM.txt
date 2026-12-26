@@ -1,4 +1,4 @@
-total_parts=1
-filesize=2756608
+total_parts=6
+filesize=42389504
 part_bytes=7340032
-md5=9292367412b6ff79d262fc74cac50c08
+md5=56d017654b0659e8373e4dafb802f3c0
