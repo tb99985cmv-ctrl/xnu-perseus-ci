@@ -4,13 +4,13 @@
 _start:
     b   _start_real
     .word 0
-    .quad 0                 /* text_offset */
-    .quad 0                 /* image_size */
-    .quad 0                 /* flags */
     .quad 0
     .quad 0
     .quad 0
-    .word 0x644d5241        /* ARMd */
+    .quad 0
+    .quad 0
+    .quad 0
+    .word 0x644d5241
     .word 0
 
 .balign 16
@@ -75,16 +75,9 @@ sync_fault:
     str x1, [x0, #16]
     ldr w3, =0xffff0000
     ldr x4, =0x9d400000
-    mov x5, #0
-1:  cmp x5, #200
-    b.ge 3f
-    mov x6, #0
-2:  str w3, [x4, x6, lsl #2]
-    add x6, x6, #1
-    cmp x6, #1080
-    b.lt 2b
-    add x4, x4, #4320
-    add x5, x5, #1
-    b   1b
+    ldr x6, =216000
+2:  str w3, [x4], #4
+    subs x6, x6, #1
+    b.ne 2b
 3:  wfi
     b   3b
